@@ -62,7 +62,7 @@ your friends' characters. No guild needed. Type **`/dsd`**.
 * **Settings**: look, popup style and size, test buttons, volume (off / 25 / 50 / 75 / 100 %), sound
   channel, your own sound files, what to track, sharing, multi-kill window, minimap button.
 * **Options > AddOns page** in the game's settings: buttons that open DSD's settings or dashboard, About,
-  and links (GitHub, YouTube, Twitch, Linktree). `/dsd about` opens it.
+  and links (Linktree and the GitHub pages of DSD, DWD and AWA). `/dsd about` opens it.
 * **Minimap button**: left-click dashboard, right-click settings, drag to move.
 
 ## How detection works
@@ -187,5 +187,25 @@ announcer call 1 to 12, the multi-kill window, deaths, assists, live sharing, lo
   findings. DSD does not need Grudgekeeper installed.
 * Looks and widgets come from DWD and AWA (same author).
 
-## Licence
-All Rights Reserved, except the Grudgekeeper files named above, which stay under the MIT licence.
+## Author
+Made by **3mbr4ce** · [Linktree](https://linktr.ee/3mbr4ce)
+
+My addons for WoW Forever, all free:
+
+| Addon | What it does |
+|---|---|
+| [DSD - Deal Some Death](https://github.com/3mbr4ce/dsd) | world PvP kills, deaths and assists, kill streaks and an announcer, shared with your friends |
+| [DWD - Ding When Done](https://github.com/3mbr4ce/dwd) | grind tracker: time and kills left to your next level |
+| [AWA - Azeroth Weighing & Assay](https://github.com/3mbr4ce/AWA) | mining and herbalism sessions and what your haul is worth |
+
+## Support
+DSD is free. If it saves you some time or makes your world PvP a bit more fun, feel free to buy me a coffee. No obligation at all.
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/T1Y62C3ZJB)
+
+## License
+© 2026 3mbr4ce. All rights reserved. See [LICENSE](LICENSE).
+You may download DSD from its official pages (CurseForge and the GitHub releases) and use it in World of Warcraft.
+Please do not copy, modify or redistribute it without written permission.
+
+Exception: the Grudgekeeper files named under Credits stay under the MIT licence.

@@ -16,11 +16,10 @@ Options.ABOUT_TEXT = "Hey, I'm 3mbr4ce. Right now I spend most of my time in WoW
   .. "buy me a coffee (link on my Linktree). No obligation at all, I'm glad you're here either way."
 
 Options.LINKS = {
-  { "DSD on GitHub", "https://github.com/3mbr4ce/dsd" },
-  { "YouTube", "https://www.youtube.com/@3mbr4ce" },
-  { "Twitch", "https://www.twitch.tv/3mbr4ce" },
   { "Linktree", "https://linktr.ee/3mbr4ce" },
-  { "AWA (CurseForge)", "https://www.curseforge.com/wow/addons/awa-azeroth-weighing-assay" },
+  { "DSD (GitHub)", "https://github.com/3mbr4ce/dsd" },
+  { "DWD (GitHub)", "https://github.com/3mbr4ce/dwd" },
+  { "AWA (GitHub)", "https://github.com/3mbr4ce/AWA" },
 }
 
 -- read-only text field: the link can be selected and copied with Ctrl+C

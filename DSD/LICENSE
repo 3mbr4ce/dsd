@@ -1,0 +1,18 @@
+DSD - Deal Some Death
+Copyright (c) 2026 3mbr4ce. All rights reserved.
+
+DSD, its source code, textures and texts may not be copied, modified, redistributed
+or published, in whole or in part, without written permission from the author.
+
+You may download DSD from its official pages (CurseForge and the GitHub releases)
+and use it in World of Warcraft.
+
+Exception: the popup effect textures in DSD/Media/FX and the effect sounds
+DSD/Media/Sounds/fx_* (and their quieter copies) come from Grudgekeeper by vebjorn
+(https://github.com/vBaustad/Grudgekeeper) and stay under the MIT licence, see
+DSD/Media/FX/LICENSE-Grudgekeeper.txt.
+
+Author: 3mbr4ce - https://linktr.ee/3mbr4ce
+DSD: https://github.com/3mbr4ce/dsd
+DWD: https://github.com/3mbr4ce/dwd
+AWA: https://github.com/3mbr4ce/AWA

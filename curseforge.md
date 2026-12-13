@@ -1,0 +1,81 @@
+![DSD - Deal Some Death](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/logo.png)
+
+# DSD - Deal Some Death
+
+**World PvP tracker for World of Warcraft: Forever.** DSD keeps count of your kills, deaths and assists out in the world, notes who was in each fight (a clean 1v1 or a **rumble**), calls out your multi-kills and kill streaks with an arena-style announcer and big kill popups, and shares all of it with your friends. No guild needed. Type **/dsd**.
+
+![Dashboard](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/screenshots/dashboard.png)
+
+## Features
+
+* **Dashboard**: your kills, deaths, assists, KDA, current and best kill streak and rumbles, plus a table of every character in your group with level, XP, class, item level and online status.
+* **Days and calendar**: All time by default. Step through the days or open the calendar to see who got how many kills on any day.
+* **Fights**: every kill, death and assist, yours and your friends'. Click one for the details: killing blow, zone, time, 1v1 or rumble (N vs M), and every ally and enemy around, in class colour with level and class.
+* **Highlights**: today's first blood, who is on a kill streak right now, the biggest rumble, today's top killers, the longest streak, the enemy your group hunts most and your nemesis.
+* **Announcer**:
+  * **First Blood, every day**: the first kill of the day in your friend group. Everyone hears it.
+  * **Multi-kills** (kills within 18 seconds, adjustable): Double Kill, Triple Kill, Ultra Kill, Rampage.
+  * **Kill streaks**: Killing Spree, Dominating, Mega Kill, Unstoppable, Wicked Sick, Monster Kill, Godlike, Beyond Godlike, then a random call for every kill after 10.
+  * **Plain kills**: ten sarcastic pep lines, like "Well played. Not by them, though."
+  * **Death calls** when you die: a male announcer ("You have been slain!") or a female voice that teases you ("Oh honey. No."). Off, male, female or mixed.
+  * Prefer quiet? Switch to **WoW sounds** and every voice line becomes one of the game's own sounds.
+* **Friends' kills and deaths** pop up live: "An enemy has been slain!" with who made the kill and their current kill streak, or "An ally has been slain".
+* **Kill popups** in three styles (Fire, Modern, Blizzard), with adjustable size, position and duration.
+* **Three looks** for the window: Modern, Blizzard and Grudge.
+* **Settings** for volume, sound channel, what to track, sharing and the minimap button. Your own sound files can replace any voice line.
+* A page in the game's **Options > AddOns** with About and links.
+
+![Fights](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/screenshots/fights.png)
+
+## Playing with friends
+
+Add your friends' characters with **+ Add Friend** (or `/dsd add First Last`, or target them first). DSD shares kills over hidden addon whispers, only between the characters on your list, so you don't need a guild. When you log in, it fetches everything you missed from whoever is online.
+
+* Your friends need DSD too, and you need to be on each other's list.
+* Addon whispers only work within your faction, and trial or Veteran accounts can't send them.
+
+## How it works
+
+Forever closes the combat log to addons, so DSD uses what the game still gives: killing blows, the death recap, and the players it sees around you (nameplates, target, mouseover, group). Open world only: no battlegrounds, arenas or instances. There are no damage numbers. DSD is all about K / D / A.
+
+![Death popup](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/screenshots/death-popup.png)
+
+## Commands
+
+* `/dsd` opens or closes the dashboard
+* `/dsd add First Last` / `/dsd remove First Last`
+* `/dsd fights`, `/dsd highlights`, `/dsd friends`, `/dsd settings`
+* `/dsd sync` asks every friend for what you missed
+* `/dsd test` plays the next kill of a test streak, `/dsd sounds` plays every sound
+* `/dsd about` opens DSD's page in the game's options
+* `/dsd help` lists all commands
+
+## Why "DSD"?
+
+The addon had its three letters before it had a name. D, S, D sit right under your fingers on WASD, so it's quick to type and easy to remember. The full name came afterwards to fit the letters: **Deal Some Death**. That's the whole idea: go out into the world, deal some death, and let your friends hear about it.
+
+## Credits
+
+Popup effect textures and effect sounds come from [Grudgekeeper](https://github.com/vBaustad/Grudgekeeper) by vebjorn (MIT licence). The kill detection also follows Grudgekeeper's findings. DSD does not need Grudgekeeper installed. All voice lines were recorded for DSD.
+
+## Author
+
+Made by **3mbr4ce** · [Linktree](https://linktr.ee/3mbr4ce)
+
+My addons for WoW Forever, all free:
+
+* [DSD - Deal Some Death](https://github.com/3mbr4ce/dsd): world PvP kills, deaths and assists, kill streaks and an announcer, shared with your friends
+* [DWD - Ding When Done](https://github.com/3mbr4ce/dwd): grind tracker, time and kills left to your next level
+* [AWA - Azeroth Weighing & Assay](https://github.com/3mbr4ce/AWA): mining and herbalism sessions and what your haul is worth
+
+Found a bug or have an idea? Open an [issue on GitHub](https://github.com/3mbr4ce/dsd/issues).
+
+## Support
+
+DSD is free. If it saves you some time or makes your world PvP a bit more fun, feel free to buy me a coffee. No obligation at all.
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/T1Y62C3ZJB)
+
+## License
+
+© 2026 3mbr4ce. All rights reserved. You may download DSD from its official pages (CurseForge and the GitHub releases) and use it in World of Warcraft. Please do not copy, modify or redistribute it without written permission. The Grudgekeeper files stay under the MIT licence.
