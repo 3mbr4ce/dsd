@@ -9,6 +9,15 @@ your friends' characters. No guild needed. Type **`/dsd`**.
 
 **Version 0.9: first release.** English only. Please report what you see in game.
 
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="Dashboard" width="49%">
+  <img src="docs/screenshots/settings.png" alt="Settings" width="49%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/fights.png" alt="Fights" width="49%">
+  <img src="docs/screenshots/death-popup.png" alt="Death popup: You have been slain!" width="49%">
+</p>
+
 ## Features
 * **Dashboard**: your K / D / A, KDA, current and best kill streak, rumbles, and a table of every character:
   you and your friends, with level, XP, class, item level, K / D / A, KDA, best streak and online status.

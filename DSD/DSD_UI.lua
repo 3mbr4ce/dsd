@@ -197,14 +197,14 @@ end
 -- "<  Today  >  Calendar" row; returns the frame (its refresh() updates the label)
 function UI.dayNav(parent)
   local f = CreateFrame("Frame", nil, parent)
-  f:SetSize(330, 22)
+  f:SetSize(334, 22)
   local prev = UI.button(f, 22, 20, nil, "slate")
   prev:SetLabel("<")
   prev:SetPoint("LEFT", f, "LEFT", 0, 0)
   prev:SetTooltip("Previous day")
   local label = Style.text(f, 12, "amberText")
   label:SetPoint("LEFT", prev, "RIGHT", 6, 0)
-  label:SetWidth(150)
+  label:SetWidth(122)
   label:SetJustifyH("CENTER")
   local nxt = UI.button(f, 22, 20, nil, "slate")
   nxt:SetLabel(">")
@@ -828,7 +828,7 @@ function UI.buildSettings()
   note:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -312)
   note:SetWidth(340)
   note:SetJustifyH("LEFT")
-  note:SetText("First blood: your first kill after logging in. Streaks: kills without dying, 3 to 10 in "
+  note:SetText("First blood: the first kill of the day in your friend group. Streaks: kills without dying, 3 to 10 in "
     .. "order, then a random streak call for every kill after 10. Any death ends the streak.")
 
   -- AUDIO
