@@ -894,8 +894,8 @@ function UI.buildSettings()
   credit:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -400)
   credit:SetWidth(340)
   credit:SetJustifyH("LEFT")
-  credit:SetText("Popup effects and effect sounds: Grudgekeeper by vebjorn (MIT). Voice lines are DSD's own "
-    .. "placeholders. See README for your own sound files.")
+  credit:SetText("Popup effects and effect sounds: Grudgekeeper by vebjorn (MIT). Voice lines by the author. "
+    .. "See README for your own sound files.")
 
   page.refresh = function()
     local st = Core.S()
