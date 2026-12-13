@@ -1,0 +1,224 @@
+-- DSD headless tests: lua5.1 tests/run_tests.lua (from the repo root or tests/)
+local here = arg[0]:match("^(.*)/[^/]*$") or "."
+package.path = here .. "/?.lua;" .. package.path
+local M = require("wow_mock")
+local DIR = here .. "/../DSD"
+local pass, fail = 0, 0
+local function check(name, cond, extra)
+  if cond then pass = pass + 1 else fail = fail + 1 print("FAIL: " .. name .. (extra and ("  " .. tostring(extra)) or "")) end
+end
+
+-- two friends, each running DSD
+local A = M.newClient({ first = "Ember", surname = "Brace" })
+local B = M.newClient({ first = "Kara", surname = "Stone" })
+local clients = { ["Ember Brace"] = A, ["Kara Stone"] = B }
+local online = { ["Ember Brace"] = true, ["Kara Stone"] = true }
+M.route = function(from, prefix, msg, ch, to)
+  local target = clients[to]
+  local me = from.units.player.name .. " " .. from.units.player.surname
+  if not target or not online[to] then
+    local line = ("No player named '%s' is currently playing."):format(to)
+    from.fire("CHAT_MSG_SYSTEM", line)
+    if from.systemLine(line) then from.leaked = (from.leaked or 0) + 1 end
+    return
+  end
+  target.fire("CHAT_MSG_ADDON", prefix, msg, ch, me)
+end
+
+local function boot(env)
+  local ns = M.load(env, DIR)
+  env.fire("ADDON_LOADED", "DSD")
+  env.fire("PLAYER_LOGIN")
+  return ns
+end
+local a, b = boot(A), boot(B)
+
+-- first start: empty dashboard, open, Add Friend visible
+check("dashboard opens on first start", A.DSDMainFrame and A.DSDMainFrame:IsShown())
+check("welcome said", A.chat[#A.chat] and A.chat[#A.chat]:find("Add Friend"))
+local dash = a.UI.pages.dashboard
+check("dashboard is the active tab", a.UI.activeTab == "dashboard")
+
+-- add friends
+local ok, msg = a.Core.addFriend("kara stone")
+check("add friend", ok, msg)
+check("friend name formatted", a.Core.friend("Kara Stone") and a.Core.friend("Kara Stone").name == "Kara Stone")
+check("cannot add self", not a.Core.addFriend("Ember Brace"))
+check("no duplicates", not a.Core.addFriend("Kara Stone"))
+local ok2 = b.Core.addFriend("Ember")       -- first name only, completed when Ember answers
+check("add by first name", ok2)
+M.advance(10)
+check("B learned Ember's surname", b.Core.friend("Ember Brace") ~= nil and b.DSDDB == nil)
+check("B entry upgraded", B.DSDDB.friends["ember brace"] ~= nil and B.DSDDB.friends["ember"] == nil)
+check("A got B's stats", A.DSDDB.chars["Kara Stone"] and A.DSDDB.chars["Kara Stone"].level == 30)
+
+-- a world PvP kill by A: an enemy, with an ally fighting and a second enemy around -> rumble
+A.units.nameplate1 = { name = "Grim", surname = "Tusk", level = 32, class = "WARRIOR", race = "Orc", guid = "Player-9-Grim", enemy = true }
+A.units.nameplate2 = { name = "Vel", surname = "Ash", level = 33, class = "MAGE", race = "Troll", guid = "Player-9-Vel", enemy = true }
+A.units.nameplate3 = { name = "Sir", surname = "Helps", level = 30, class = "WARRIOR", race = "Dwarf", guid = "Player-1-Sir", combat = true }
+A.fire("PLAYER_REGEN_DISABLED")
+A.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+A.fire("PARTY_KILL", "Player-1-Ember", "Player-9-Grim")
+local recs = a.Core.records()
+check("kill recorded", #recs == 1 and recs[1].kind == "K", #recs)
+local r = recs[1]
+check("record id", r.id == "Ember Brace-1", r.id)
+check("victim named in full", r.foe == "Grim Tusk", r.foe)
+check("victim class and level", r.fc == "WARRIOR" and r.fl == 32)
+check("rumble detected", r.rumble == true)
+check("ally seen", r.allies[1] == "Sir Helps")
+check("enemies seen", #r.enemies == 2 and r.enemies[1] == "Grim Tusk", table.concat(r.enemies, ","))
+M.advance(2)
+check("first blood announced", table.concat(A.played, " "):find("first_blood", 1, true))
+check("B got A's kill live", B.DSDDB.records["Ember Brace-1"] ~= nil)
+check("B popup shown for friend kill", B.DSDPopup ~= nil)
+
+-- multi-kill and streak: kills 2..12 quickly
+local played = {}
+local function lastVoices(env, from)
+  local out = {}
+  for i = from + 1, #env.played do
+    local s = env.played[i]:match("Sounds\\([%w_]+)%.ogg$")
+    if s and not s:find("^fx_") then out[#out + 1] = s end
+  end
+  return out
+end
+local expect = {
+  [2] = { "double_kill" }, [3] = { "triple_kill", "killing_spree" }, [4] = { "ultra_kill", "dominating" },
+  [5] = { "rampage", "mega_kill" }, [6] = { "rampage", "unstoppable" }, [7] = { "rampage", "wicked_sick" },
+  [8] = { "rampage", "monster_kill" }, [9] = { "rampage", "godlike" }, [10] = { "rampage", "holy_shit" },
+}
+for k = 2, 12 do
+  local g = "Player-9-E" .. k
+  A.units["nameplate" .. (10 + k)] = { name = "Foe" .. k, surname = "X", level = 30, class = "ROGUE", race = "Undead", guid = g, enemy = true }
+  A.fire("NAME_PLATE_UNIT_ADDED", "nameplate" .. (10 + k))
+  local before = #A.played
+  A.fire("PARTY_KILL", "Player-1-Ember", g)
+  M.advance(4)   -- the popups take their time; voices play as each popup starts
+  local v = lastVoices(A, before)
+  if expect[k] then
+    check("callouts at kill " .. k, table.concat(v, ",") == table.concat(expect[k], ","), table.concat(v, ","))
+  else
+    local isStreak = false
+    for _, s in ipairs(a.STREAK_ORDER) do if v[2] == s then isStreak = true end end
+    check("random streak call after 10 (kill " .. k .. ")", v[1] == "rampage" and isStreak, table.concat(v, ","))
+  end
+end
+check("best streak", A.DSDDB.best["Ember Brace"] == 12)
+
+-- multi-kill window: a kill after 20 s is not a double kill
+M.advance(30)
+local before = #A.played
+A.units.nameplate40 = { name = "Late", surname = "One", level = 30, class = "MAGE", race = "Orc", guid = "Player-9-Late", enemy = true }
+A.fire("NAME_PLATE_UNIT_ADDED", "nameplate40")
+A.fire("PARTY_KILL", "Player-1-Ember", "Player-9-Late")
+M.advance(4)
+local v = lastVoices(A, before)
+check("no multi after window, streak continues", #v == 1 and v[1] ~= "rampage", table.concat(v, ","))
+
+-- death to an enemy: recorded, streak ends
+A.recap = { { sourceName = "Grim Tusk", overkill = 100, spellName = "Mortal Strike" } }
+A.fire("PLAYER_DEAD")
+M.advance(2)
+local deaths = a.Core.records(function(x) return x.kind == "D" end)
+check("death recorded", #deaths == 1 and deaths[1].foe == "Grim Tusk")
+check("streak reset", a.Core.run.streak == 0)
+check("KDA", a.Core.kda()["Ember Brace"].k == 13 and a.Core.kda()["Ember Brace"].d == 1)
+
+-- not a player / friendly / own faction: ignored
+A.units.nameplate41 = { name = "Fren", surname = "Dly", level = 30, class = "MAGE", race = "Human", guid = "Player-1-Fren" }
+A.fire("NAME_PLATE_UNIT_ADDED", "nameplate41")
+local n = #a.Core.records()
+A.fire("PARTY_KILL", "Player-1-Ember", "Player-1-Fren")
+A.fire("PARTY_KILL", "Player-1-Ember", "Creature-0-123")
+check("friendly and NPC kills ignored", #a.Core.records() == n)
+
+-- groupmate kill while fighting: assist
+A.groupN = 1
+A.units.party1 = { name = "Kara", surname = "Stone", level = 30, class = "MAGE", race = "Human", guid = "Player-1-Kara" }
+A.units.nameplate42 = { name = "Ass", surname = "Ist", level = 30, class = "ROGUE", race = "Orc", guid = "Player-9-Ass", enemy = true }
+A.fire("PLAYER_REGEN_DISABLED")
+A.fire("NAME_PLATE_UNIT_ADDED", "nameplate42")
+A.fire("PARTY_KILL", "Player-1-Kara", "Player-9-Ass")
+local assists = a.Core.records(function(x) return x.kind == "A" end)
+check("assist recorded", #assists == 1 and assists[1].by == "Kara Stone", assists[1] and assists[1].by)
+A.groupN = 0
+
+-- catch-up: B was offline while A made more records; B logs in and fetches them
+M.advance(10)
+online["Kara Stone"] = false
+A.units.nameplate43 = { name = "Off", surname = "Line", level = 30, class = "ROGUE", race = "Orc", guid = "Player-9-Off", enemy = true }
+A.fire("NAME_PLATE_UNIT_ADDED", "nameplate43")
+A.fire("PARTY_KILL", "Player-1-Ember", "Player-9-Off")
+M.advance(5)
+check("offline whisper error hidden from chat", not A.leaked, A.leaked)
+check("B is marked offline", A.DSDDB.friends["kara stone"].online == false)
+online["Kara Stone"] = true
+local total = 0 for _ in pairs(A.DSDDB.records) do total = total + 1 end
+B.DSD.Sync.forceAll()
+M.advance(60)
+local totalB = 0 for _ in pairs(B.DSDDB.records) do totalB = totalB + 1 end
+check("catch-up brought B every record", totalB == total, totalB .. "/" .. total)
+
+-- relay: a third friend C gets A's records from B while A is offline
+local C = M.newClient({ first = "Cid", surname = "Vale" })
+clients["Cid Vale"], online["Cid Vale"] = C, true
+local c = boot(C)
+c.Core.addFriend("Kara Stone")
+B.DSD.Core.addFriend("Cid Vale")
+online["Ember Brace"] = false
+C.DSD.Sync.forceAll()
+M.advance(120)
+local totalC = 0 for _ in pairs(C.DSDDB.records) do totalC = totalC + 1 end
+check("relay: C got A's records through B", totalC == total, totalC .. "/" .. total)
+local relayed = C.DSDDB.records["Ember Brace-1"]
+check("relayed record keeps rumble detail", relayed and relayed.rumble and relayed.allies[1] == "Sir Helps")
+check("relayed record marks the relay", relayed and relayed.via == "Kara Stone")
+
+-- strangers are ignored
+local cnt = 0 for _ in pairs(C.DSDDB.records) do cnt = cnt + 1 end
+C.fire("CHAT_MSG_ADDON", "DSD1", "R~Evil Guy-1~K~1~X~~~~~~~~~~", "WHISPER", "Evil Guy")
+local cnt2 = 0 for _ in pairs(C.DSDDB.records) do cnt2 = cnt2 + 1 end
+check("messages from non-friends ignored", cnt == cnt2)
+
+-- UI: every page refreshes, every look, popups in every style
+for _, skin in ipairs({ "modern", "classic", "grudge" }) do
+  A.DSDDB.settings.skin = skin
+  a.UI.applySettings()
+  for _, tab in ipairs({ "dashboard", "fights", "friends", "settings" }) do a.UI.selectTab(tab) end
+end
+check("look switch", a.Style.skin == "grudge")
+for _, style in ipairs({ "fire", "modern", "classic" }) do
+  A.DSDDB.settings.popupStyle = style
+  for _ = 1, 3 do a.Announce.testNext() end
+  for _ = 1, 40 do local s = A.DSDPopup:GetScript("OnUpdate") s(A.DSDPopup, 0.1) end
+end
+a.Announce.testAll()
+for _ = 1, 400 do A.DSDPopup:GetScript("OnUpdate")(A.DSDPopup, 0.1) end
+a.Announce.unlock() a.Announce.lock()
+check("popups ran", true)
+
+-- volume levels
+A.DSDDB.settings.volume = 50
+local p0 = #A.played
+a.Announce.sound("godlike")
+check("volume 50 plays the v50 file", A.played[p0 + 1]:find("v50\\godlike.ogg", 1, true))
+A.DSDDB.settings.volume = 0
+p0 = #A.played
+a.Announce.sound("godlike")
+check("volume 0 is silent", #A.played == p0)
+
+-- slash
+A.SlashCmdList.DSD("add Some Body")
+check("slash add", A.DSDDB.friends["some body"] ~= nil)
+A.SlashCmdList.DSD("remove Some Body")
+check("slash remove", A.DSDDB.friends["some body"] == nil)
+A.SlashCmdList.DSD("")
+A.SlashCmdList.DSD("help")
+
+local unk = {}
+for k in pairs(M.unknown) do unk[#unk + 1] = k end
+table.sort(unk)
+print("widget methods used (mocked as no-ops): " .. table.concat(unk, ", "))
+print(string.format("%d passed, %d failed", pass, fail))
+os.exit(fail == 0 and 0 or 1)

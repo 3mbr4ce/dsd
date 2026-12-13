@@ -1,2 +1,103 @@
-# dsd
-DSD - KDA
+<p align="center"><img src="docs/logo.png" alt="DSD - Deal Some Death" width="160"></p>
+
+# DSD - Deal Some Death
+
+A world PvP tracker for **World of Warcraft: Forever** (Interface 16001). DSD keeps count of your kills,
+deaths and assists out in the world, notes who was in each fight (a clean 1v1 or a **rumble**), calls out
+your multi-kills and kill streaks with a DotA-style announcer and big kill popups, and shares all of it with
+your friends' characters. No guild needed. Type **`/dsd`**.
+
+**Version 0.0.1: first prototype.** English only. Expect rough edges; please report what you see in game.
+
+## Features
+* **Dashboard**: your K / D / A, KDA, current and best kill streak, rumbles, and a table of every character:
+  you and your friends, with level, XP, class, item level, K / D / A, KDA, best streak and online status.
+* **Add Friend**: on the first start the dashboard is empty with a big **+ Add Friend** button. Type a
+  friend's character name (First Last), or target them first and the name is filled in.
+* **Fights**: every kill, death and assist (yours and your friends'), filter by All / Mine / Friends / Rumbles.
+  Click one for the detail: killing blow, enemy (class, level), zone, time, **1v1 or rumble (N vs M)**,
+  the friendly players who were fighting beside you, the enemy players around, the streak at that kill,
+  and who relayed it to you.
+* **Announcer** (your own kills):
+  * Multi-kills, kills within 18 seconds of each other (adjustable): Double Kill, Triple Kill, Ultra Kill,
+    Rampage (5 and every further rapid kill).
+  * Kill streaks, kills without dying: 3 Killing Spree, 4 Dominating, 5 Mega Kill, 6 Unstoppable,
+    7 Wicked Sick, 8 M-m-m-Monster Kill, 9 Godlike, 10 Holy Shit (shown as **Beyond Godlike**),
+    then a random streak call for every kill after 10. Any death ends the streak.
+  * First Blood: your first kill after logging in.
+  * A multi-kill and a streak on the same kill play one after the other, multi-kill first.
+* **Kill popups** in three styles: **Fire** (burning glow, flames, light rays, a slash and sparks, the title
+  punches in; Grudgekeeper-like), **Modern** and **Blizzard**. Size and position adjustable.
+* **Friends' kills** pop up small and live (their streak call, optional sound).
+* **Three looks** for the window: **Modern** (the DWD / AWA dark slate), **Blizzard** (dialog border, red
+  buttons, gold text) and **Grudge** (blood red, bronze, parchment).
+* **Settings**: look, popup style and size, test buttons, volume (off / 25 / 50 / 75 / 100 %), sound
+  channel, your own sound files, what to track, sharing, multi-kill window, minimap button.
+* **Minimap button**: left-click dashboard, right-click settings, drag to move.
+
+## How detection works
+Forever closes the combat log to addons, so DSD uses what the client still gives (the same sources
+Grudgekeeper uses), open world only (no battlegrounds, arenas or instances):
+* **Kill**: `PARTY_KILL` with your (or your pet's) killing blow on an enemy-faction player.
+* **Assist**: a groupmate's killing blow on an enemy player while you were in the fight, or an enemy
+  player you had targeted in the fight dying to someone else.
+* **Death**: you died and the death recap names an enemy player DSD saw around you.
+* **Who was in the fight**: nameplates, target, mouseover and group members during the fight (and the 45 s
+  before it). Enemies are enemy players seen; allies are friendly players seen **in combat**. More than you
+  against one enemy is a **rumble**. There are no damage numbers: DSD is about K / D / A only.
+
+## Sharing with friends
+Each record gets an ID: the character's name plus a running number ("Ember Brace-12"). DSD sends new
+records as hidden addon whispers (`C_ChatInfo.SendAddonMessage`, WHISPER) to the friends on your list who are
+online, and only accepts messages from characters on your list. At login it compares record numbers with
+every online friend and fetches what it missed, also records of other friends that they relay. Your level,
+XP, item level and honorable kills go along every few minutes.
+* Addon whispers only work **within your faction**, and trial / Veteran accounts cannot send them.
+* Both sides need each other on their DSD friend list.
+* "No player named ... is currently playing." from whispering an offline friend is hidden.
+
+## Sounds
+WoW addons can only play **.ogg** and **.mp3** files that were there when the game started. Video (.mp4)
+cannot be played; popups are textures and text animated in Lua.
+
+The voice lines in `Media/Sounds` are **placeholders** made for DSD with the espeak-ng speech synthesizer.
+The original DotA / Unreal Tournament announcer recordings are copyrighted and are not included.
+
+**Your own voice lines**: put files named after the slots into `DSD/Media/Custom/` (`.ogg` or `.mp3`),
+tick **Use my own sound files** in the settings and **restart the game** (not just `/reload`):
+
+`first_blood`, `double_kill`, `triple_kill`, `ultra_kill`, `rampage`, `killing_spree`, `dominating`,
+`mega_kill`, `unstoppable`, `wicked_sick`, `monster_kill`, `godlike`, `holy_shit`, `kill`
+
+The volume setting picks pre-made quieter copies (`Media/Sounds/v75`, `v50`, `v25`) of the built-in sounds;
+your own files play at full level on the chosen channel, so use the game's volume slider for that channel.
+
+## Installation
+1. Download the zip and put the **`DSD`** folder into `<WoW Forever>/_forever_/Interface/AddOns/`
+   (the folder must contain `DSD.toc` directly).
+2. Start the game, then type `/dsd`.
+
+## Commands
+| | |
+|---|---|
+| `/dsd` | open or close the dashboard |
+| `/dsd add First Last` | add a friend (no name: your target) |
+| `/dsd remove First Last` | remove a friend |
+| `/dsd fights`, `/dsd friends`, `/dsd settings` | open that tab |
+| `/dsd sync` | ask every friend for what you missed |
+| `/dsd test` | the next kill of a pretend streak (try it a few times quickly) |
+| `/dsd sounds` | play every voice line |
+
+## Tests
+`lua5.1 tests/run_tests.lua` runs three pretend clients against a WoW API mock: detection, rumbles, every
+announcer call 1 to 12, the multi-kill window, deaths, assists, live sharing, login catch-up and relaying.
+
+## Credits
+* Popup effect textures (`Media/FX`) and effect sounds (`Media/Sounds/fx_*.ogg`, made by their author with
+  ElevenLabs) are from **[Grudgekeeper](https://github.com/vBaustad/Grudgekeeper)** by vebjorn, MIT licence
+  (see `DSD/Media/FX/LICENSE-Grudgekeeper.txt`). The kill-detection approach also follows Grudgekeeper's
+  findings. DSD does not need Grudgekeeper installed.
+* Looks and widgets come from DWD and AWA (same author).
+
+## Licence
+All Rights Reserved, except the Grudgekeeper files named above, which stay under the MIT licence.

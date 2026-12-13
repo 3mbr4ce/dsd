@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.0.1 (2026-12-13)
+First prototype.
+* Dashboard (K / D / A, KDA, streaks, rumbles, every friend's character with level, XP, class, item level),
+  empty first start with **+ Add Friend**.
+* Fights tab with detail: killing blow, enemy, zone, 1v1 or rumble, allies fighting, enemies around.
+* Kill, assist and death detection in the open world (PARTY_KILL, UNIT_DIED, death recap, nameplates).
+* DotA-style announcer: first blood, multi-kills (18 s window), kill streaks 3 to 10 then random.
+* Kill popups: Fire, Modern, Blizzard. Window looks: Modern, Blizzard, Grudge.
+* Friends: hidden addon whispers, record IDs, live sharing, login catch-up and relaying.
+* Settings, minimap button, /dsd commands.

@@ -1,0 +1,635 @@
+-- DSD: Deal Some Death - saved data, world PvP detection, fights (rumbles), streaks and multi-kills
+--
+-- Forever (Interface 16001) closes the combat log to addons. DSD counts what the client still hands over,
+-- the same sources Grudgekeeper (vBaustad/Grudgekeeper, MIT) found to work in the open world:
+--   PARTY_KILL          a killing blow by you, your pet or your group (attacker GUID, victim GUID)
+--   UNIT_DIED           an enemy player died (someone outside your group may have landed the blow)
+--   PLAYER_DEAD         you died; the death recap (C_DeathRecap) names who landed the blow
+--   nameplates, target, mouseover    who was around: enemy players, and friendly players in combat
+-- Battlegrounds, arenas and instances are ignored. No damage numbers: DSD only keeps K / D / A.
+--
+-- A record is one event of one character ("who"): K = killing blow, A = assist, D = died to an enemy player.
+-- Its id is "<who>-<n>", n counting up per character, so friends can tell which records they are missing.
+local ADDON, DSD = ...
+
+local Core = {}
+DSD.Core = Core
+
+DSD.VERSION = "0.0.1"
+DSD.TAGLINE = "Deal Some Death"
+
+----------------------------------------------------------------------------------------------------
+-- Helpers
+----------------------------------------------------------------------------------------------------
+
+-- Midnight-era clients can hand addons "secret" values; never compare or store those.
+local function Secret(v)
+  if not issecretvalue then return false end
+  local ok, s = pcall(issecretvalue, v)
+  return (not ok) or (s and true or false)
+end
+Core.Secret = Secret
+
+local function Str(v)
+  if type(v) == "string" and not Secret(v) and v ~= "" then return v end
+  return nil
+end
+Core.Str = Str
+
+local function Num(v)
+  if Secret(v) then return nil end
+  return tonumber(v)
+end
+Core.Num = Num
+
+local function pack(...) return { n = select("#", ...), ... } end
+local function call(fn, ...)
+  if type(fn) ~= "function" then return nil end
+  local r = pack(pcall(fn, ...))
+  if not r[1] then return nil end
+  return unpack(r, 2, r.n)
+end
+Core.call = call
+
+-- Forever names every player "First Last", unique in the region, with no realm (Grudgekeeper's notes,
+-- Core.lua, 2026-11-20). A client may still hand over "First-Realm" or read a surname as a realm
+-- ("Unc-Shark"): a dash followed by a plain word is the surname, a dash followed by a realm-looking word goes.
+local function looksLikeRealm(w)
+  return w:find("%d") ~= nil or w:find("PvP", 1, true) ~= nil or w:find("PvE", 1, true) ~= nil
+end
+
+function Core.short(name)
+  name = Str(name)
+  if not name then return nil end
+  local first, after = name:match("^(.-)%-([^%-]+)$")
+  if first and first ~= "" then
+    if not first:find(" ", 1, true) and not looksLikeRealm(after) then name = first .. " " .. after else name = first end
+  end
+  name = name:gsub("[~,|:;]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+  return name ~= "" and name or nil
+end
+
+-- "First Last" of a unit (UnitName gives the two apart on Forever)
+function Core.unitName(unit)
+  local first, surname = call(UnitName, unit)
+  first = Str(first)
+  if not first then return nil end
+  surname = Str(surname)
+  if surname and not looksLikeRealm(surname) and not first:find(" ", 1, true) then first = first .. " " .. surname end
+  return Core.short(first)
+end
+
+function Core.me()
+  return Core.unitName("player") or "?"
+end
+
+function Core.firstName(name) return name and name:match("^[^ ]+") or name end
+
+----------------------------------------------------------------------------------------------------
+-- Saved data
+----------------------------------------------------------------------------------------------------
+
+Core.DEFAULTS = {
+  skin = "modern",          -- modern | classic (Blizzard) | grudge
+  popupStyle = "fire",      -- fire (Grudgekeeper-like) | modern | classic
+  popups = true,
+  popupScale = 100,
+  sound = true,
+  volume = 100,             -- 0 / 25 / 50 / 75 / 100
+  channel = "Master",
+  customSounds = false,     -- play Media\Custom\<slot>.ogg / .mp3 instead of the built-in voice
+  trackKills = true,
+  trackAssists = true,
+  trackDeaths = true,
+  friendPopups = true,
+  friendSounds = false,
+  sync = true,
+  multiWindow = 18,
+  minimap = true,
+  minimapAngle = 200,
+  bgOpacity = 100,
+}
+
+function Core.initDB()
+  if type(DSDDB) ~= "table" then DSDDB = {} end
+  local db = DSDDB
+  db.v = 1
+  if type(db.settings) ~= "table" then db.settings = {} end
+  for k, v in pairs(Core.DEFAULTS) do
+    if db.settings[k] == nil then db.settings[k] = v end
+  end
+  db.friends = type(db.friends) == "table" and db.friends or {}  -- [lower name] = { name, added, online, lastSeen }
+  db.records = type(db.records) == "table" and db.records or {}  -- [id] = record
+  db.chars = type(db.chars) == "table" and db.chars or {}        -- [name] = { level, xp, xpMax, class, ... }
+  db.seq = type(db.seq) == "table" and db.seq or {}              -- [my character] = last record number used
+  db.best = type(db.best) == "table" and db.best or {}           -- [character] = best kill streak
+  return db
+end
+
+function Core.S() return DSDDB.settings end
+
+----------------------------------------------------------------------------------------------------
+-- Friends
+----------------------------------------------------------------------------------------------------
+
+function Core.friendList()
+  local out = {}
+  for _, f in pairs(DSDDB.friends) do out[#out + 1] = f end
+  table.sort(out, function(a, b) return a.name:lower() < b.name:lower() end)
+  return out
+end
+
+-- a friend entry by "First Last", or by first name when the entry (or the name) has no surname yet
+function Core.friend(name)
+  name = Core.short(name)
+  if not name then return nil end
+  local f = DSDDB.friends[name:lower()]
+  if f then return f end
+  local first = Core.firstName(name):lower()
+  for key, e in pairs(DSDDB.friends) do
+    if (key == first) or (not name:find(" ", 1, true) and Core.firstName(key) == first) then
+      if name:find(" ", 1, true) and key == first then  -- we only had the first name: now we know the surname
+        DSDDB.friends[key] = nil
+        e.name = name
+        DSDDB.friends[name:lower()] = e
+      end
+      return e
+    end
+  end
+  return nil
+end
+
+function Core.isFriend(name) return Core.friend(name) ~= nil end
+
+-- returns ok, message. "First Last" is best; a first name alone works and is completed when they answer.
+function Core.addFriend(name)
+  name = Core.short(name)
+  if not name then return false, "Type a character name (First Last)." end
+  name = name:gsub("(%S)(%S*)", function(a, b) return a:upper() .. b:lower() end)
+  if name:lower() == Core.me():lower() or name:lower() == Core.firstName(Core.me()):lower() then
+    return false, "That is you."
+  end
+  if Core.friend(name) then return false, name .. " is already on your list." end
+  DSDDB.friends[name:lower()] = { name = name, added = time() }
+  if DSD.Sync then DSD.Sync.hello(name) end
+  Core.changed()
+  return true, name .. " added. DSD connects as soon as they are online with DSD."
+end
+
+function Core.removeFriend(name)
+  name = Core.short(name)
+  if name then DSDDB.friends[name:lower()] = nil end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Records and stats
+----------------------------------------------------------------------------------------------------
+
+local listeners = {}
+function Core.onChange(fn) listeners[#listeners + 1] = fn end
+function Core.changed() for _, fn in ipairs(listeners) do pcall(fn) end end
+
+function Core.splitId(id)
+  local who, n = tostring(id or ""):match("^(.-)%-(%d+)$")
+  return who, tonumber(n)
+end
+
+-- the highest record number we hold, per character
+function Core.maxSeq()
+  local out = {}
+  for id in pairs(DSDDB.records) do
+    local who, n = Core.splitId(id)
+    if who and n and n > (out[who] or 0) then out[who] = n end
+  end
+  return out
+end
+
+-- stores a record from anywhere (own or synced). Returns true when it was new.
+function Core.store(rec)
+  if type(rec) ~= "table" or type(rec.id) ~= "string" or DSDDB.records[rec.id] then return false end
+  DSDDB.records[rec.id] = rec
+  if rec.kind == "K" and rec.st and rec.who then
+    if (rec.st or 0) > (DSDDB.best[rec.who] or 0) then DSDDB.best[rec.who] = rec.st end
+  end
+  return true
+end
+
+-- K / D / A per character from every record we hold
+function Core.kda()
+  local out = {}
+  for _, r in pairs(DSDDB.records) do
+    local who = r.who
+    if who then
+      local s = out[who] or { k = 0, d = 0, a = 0, rumbles = 0 }
+      out[who] = s
+      if r.kind == "K" then s.k = s.k + 1 elseif r.kind == "D" then s.d = s.d + 1 elseif r.kind == "A" then s.a = s.a + 1 end
+      if r.rumble then s.rumbles = s.rumbles + 1 end
+    end
+  end
+  return out
+end
+
+function Core.ratio(s)
+  if not s then return 0 end
+  return (s.k + s.a) / math.max(1, s.d)
+end
+
+-- every record, newest first; filter(rec) -> bool
+function Core.records(filter)
+  local out = {}
+  for _, r in pairs(DSDDB.records) do
+    if not filter or filter(r) then out[#out + 1] = r end
+  end
+  table.sort(out, function(a, b)
+    if (a.t or 0) ~= (b.t or 0) then return (a.t or 0) > (b.t or 0) end
+    return a.id > b.id
+  end)
+  return out
+end
+
+-- your own character's level, XP and so on, also sent to friends (Sync)
+function Core.updateSelf()
+  local me = Core.me()
+  local c = DSDDB.chars[me] or {}
+  DSDDB.chars[me] = c
+  c.level = Num(call(UnitLevel, "player")) or c.level
+  c.xp = Num(call(UnitXP, "player")) or c.xp
+  c.xpMax = Num(call(UnitXPMax, "player")) or c.xpMax
+  local _, classFile = call(UnitClass, "player")
+  c.class = Str(classFile) or c.class
+  local _, raceFile = call(UnitRace, "player")
+  c.race = Str(raceFile) or c.race
+  local ilvl = call(GetAverageItemLevel)
+  c.ilvl = Num(ilvl) and math.floor(Num(ilvl) + 0.5) or c.ilvl
+  local hk = call(GetPVPLifetimeStats)
+  c.hk = Num(hk) or c.hk
+  c.guild = Str(call(GetGuildInfo, "player")) or c.guild
+  c.seen = time()
+  c.mine = true
+  return c
+end
+
+----------------------------------------------------------------------------------------------------
+-- Who is around: enemy players, and friendly players in combat (for rumble / assist detail)
+----------------------------------------------------------------------------------------------------
+
+local ALLIANCE = { Human = true, Dwarf = true, NightElf = true, Gnome = true, Draenei = true, Worgen = true,
+  VoidElf = true, LightforgedDraenei = true, DarkIronDwarf = true, KulTiran = true, Mechagnome = true }
+local HORDE = { Orc = true, Scourge = true, Tauren = true, Troll = true, BloodElf = true, Goblin = true,
+  Nightborne = true, HighmountainTauren = true, MagharOrc = true, ZandalariTroll = true, Vulpera = true }
+
+local function enemyRace(raceFile)
+  local mine = Str(call(UnitFactionGroup, "player"))
+  if not raceFile then return nil end
+  if mine == "Alliance" then
+    if HORDE[raceFile] then return true end
+    if ALLIANCE[raceFile] then return false end
+  elseif mine == "Horde" then
+    if ALLIANCE[raceFile] then return true end
+    if HORDE[raceFile] then return false end
+  end
+  return nil
+end
+
+local seen = {}             -- [name] = { t, enemy, combat, class, level, race, guid }
+local SEEN_FOR = 45         -- seconds a sighting counts toward "who was in the fight"
+local fight = { start = 0, active = false, ended = 0 }
+
+function Core.inWorld()
+  local inside, kind = call(IsInInstance)
+  if Secret(inside) then return false end
+  if inside then return false end
+  return kind ~= "pvp" and kind ~= "arena"
+end
+
+function Core.noteUnit(unit)
+  if not call(UnitExists, unit) or not call(UnitIsPlayer, unit) then return end
+  if call(UnitIsUnit, unit, "player") then return end
+  local name = Core.unitName(unit)
+  if not name then return end
+  local enemy = call(UnitIsEnemy, "player", unit)
+  if Secret(enemy) then return end
+  local combat = call(UnitAffectingCombat, unit)
+  if Secret(combat) then combat = nil end
+  local s = seen[name] or {}
+  seen[name] = s
+  s.t = GetTime()
+  s.enemy = enemy and true or false
+  if combat then s.combat = GetTime() end
+  local _, classFile = call(UnitClass, unit)
+  s.class = Str(classFile) or s.class
+  local lvl = Num(call(UnitLevel, unit))
+  if lvl and lvl > 0 then s.level = lvl end
+  local _, raceFile = call(UnitRace, unit)
+  s.race = Str(raceFile) or s.race
+  local g = call(UnitGUID, unit)
+  if Str(g) then s.guid = g end
+end
+
+local function scanNameplates()
+  for i = 1, 40 do
+    local u = "nameplate" .. i
+    if call(UnitExists, u) then Core.noteUnit(u) end
+  end
+end
+
+local function groupUnits()
+  local out = {}
+  local raid = call(IsInRaid)
+  local n = (raid and call(GetNumGroupMembers) or call(GetNumSubgroupMembers)) or 0
+  for i = 1, n do out[#out + 1] = (raid and "raid" or "party") .. i end
+  return out
+end
+
+local function groupmateName(guid)
+  if not Str(guid) then return nil end
+  for _, u in ipairs(groupUnits()) do
+    if call(UnitGUID, u) == guid or call(UnitGUID, u .. "pet") == guid then
+      return Core.unitName(u) or "a groupmate"
+    end
+  end
+  return nil
+end
+
+-- the players around right now: allies (friendly, fighting), enemies. "victim" is always an enemy.
+function Core.snapshot(victim)
+  scanNameplates()
+  for _, u in ipairs(groupUnits()) do Core.noteUnit(u) end
+  local now = GetTime()
+  local since = now - SEEN_FOR
+  if fight.active and fight.start < since then since = fight.start end
+  local allies, enemies = {}, {}
+  local me = Core.me()
+  for name, s in pairs(seen) do
+    if s.t >= since and name ~= me then
+      if s.enemy then
+        if name ~= victim then enemies[#enemies + 1] = name end
+      elseif s.combat and s.combat >= since then
+        allies[#allies + 1] = name
+      end
+    end
+  end
+  table.sort(allies) table.sort(enemies)
+  if victim then table.insert(enemies, 1, victim) end
+  return allies, enemies
+end
+
+----------------------------------------------------------------------------------------------------
+-- Streaks and multi-kills (the announcer, DSD_Announce.lua, plays what this decides)
+----------------------------------------------------------------------------------------------------
+
+Core.run = { kills = 0, streak = 0, multi = 0, lastKillAt = nil }   -- this login session
+
+-- what the announcer should call out for the kill just made: a list of slots, multi-kill first
+function Core.callouts(run)
+  local out = {}
+  if run.kills == 1 then
+    out[#out + 1] = "first_blood"
+  end
+  if run.multi >= 2 then
+    local MULTI = { [2] = "double_kill", [3] = "triple_kill", [4] = "ultra_kill" }
+    out[#out + 1] = MULTI[run.multi] or "rampage"
+  end
+  if run.streak >= 3 then
+    local STREAK = DSD.STREAK_ORDER
+    if run.streak <= 10 then
+      out[#out + 1] = STREAK[run.streak - 2]
+    else
+      out[#out + 1] = STREAK[math.random(1, #STREAK)]     -- past 10: a random one of the streak calls
+    end
+  end
+  if #out == 0 then out[1] = "kill" end
+  return out
+end
+
+-- kill streak slots for 3, 4, ... 10 kills without dying
+DSD.STREAK_ORDER = { "killing_spree", "dominating", "mega_kill", "unstoppable", "wicked_sick",
+  "monster_kill", "godlike", "holy_shit" }
+
+local function registerKill()
+  local run = Core.run
+  local now = GetTime()
+  run.kills = run.kills + 1
+  run.streak = run.streak + 1
+  local window = Core.S().multiWindow or 18
+  if run.lastKillAt and now - run.lastKillAt <= window then run.multi = run.multi + 1 else run.multi = 1 end
+  run.lastKillAt = now
+  local me = Core.me()
+  if run.streak > (DSDDB.best[me] or 0) then DSDDB.best[me] = run.streak end
+  return run
+end
+
+----------------------------------------------------------------------------------------------------
+-- Making records
+----------------------------------------------------------------------------------------------------
+
+local function zone()
+  return Str(call(GetRealZoneText)) or Str(call(GetZoneText)) or "?", Str(call(GetSubZoneText))
+end
+
+local function victimOf(guid)
+  if not Str(guid) or not guid:find("^Player%-") then return nil end
+  local ok, _, classFile, _, raceFile, _, name = pcall(GetPlayerInfoByGUID, guid)
+  if not ok then return nil end
+  name = Core.short(name)
+  if not name then return nil end
+  local s = seen[name]
+  if not s and not name:find(" ", 1, true) then        -- the client left the surname off: find them by first name
+    for full, e in pairs(seen) do
+      if Core.firstName(full) == name and (not e.guid or e.guid == guid) then name, s = full, e break end
+    end
+  end
+  local enemy
+  if s and s.guid == guid then enemy = s.enemy else enemy = enemyRace(Str(raceFile)) end
+  if s and enemy == nil then enemy = s.enemy end
+  if not enemy then return nil end
+  local level = s and s.level
+  if not level and call(UnitGUID, "target") == guid then
+    local l = Num(call(UnitLevel, "target"))
+    if l and l > 0 then level = l end
+  end
+  return { name = name, class = Str(classFile) or (s and s.class), race = Str(raceFile) or (s and s.race), level = level }
+end
+
+function Core.newRecord(kind, foe, extra)
+  local me = Core.me()
+  local n = (DSDDB.seq[me] or 0) + 1
+  -- never reuse a number a friend already holds for us (a reinstalled addon starts at 0)
+  local held = Core.maxSeq()[me] or 0
+  if n <= held then n = held + 1 end
+  DSDDB.seq[me] = n
+  local z, sub = zone()
+  local allies, enemies = Core.snapshot(foe and foe.name)
+  local rec = {
+    id = me .. "-" .. n, who = me, kind = kind, t = time(), z = z, sub = sub,
+    foe = foe and foe.name, fc = foe and foe.class, fl = foe and foe.level, fr = foe and foe.race,
+    allies = allies, enemies = enemies,
+  }
+  -- a rumble: more than you and them - an ally fighting beside you, or more than one enemy around
+  rec.rumble = (#allies > 0 or #enemies > 1) or nil
+  for k, v in pairs(extra or {}) do rec[k] = v end
+  Core.store(rec)
+  return rec
+end
+
+local settled = {}       -- [guid] = GetTime(): a death a PARTY_KILL already explained
+local engaged = {}       -- [guid] = GetTime(): enemy players you had targeted in a fight
+
+local function finish(rec)
+  Core.changed()
+  if DSD.Sync then DSD.Sync.broadcast(rec) end
+end
+
+local function onPartyKill(attacker, target)
+  if Secret(attacker) or Secret(target) or not Str(target) then return end
+  if not target:find("^Player%-") or not Core.inWorld() then return end
+  local mine = attacker == call(UnitGUID, "player") or (call(UnitExists, "pet") and attacker == call(UnitGUID, "pet"))
+  settled[target] = GetTime()
+  if mine then
+    if not Core.S().trackKills then return end
+    local v = victimOf(target)
+    if not v then return end
+    local run = registerKill()
+    local rec = Core.newRecord("K", v, { st = run.streak, mk = run.multi })
+    finish(rec)
+    if DSD.Announce then DSD.Announce.ownKill(rec, Core.callouts(run)) end
+    return
+  end
+  -- a groupmate's blow on an enemy you were fighting: your assist
+  local with = groupmateName(attacker)
+  if not with or not Core.S().trackAssists then return end
+  if not (fight.active or GetTime() - (fight.ended or 0) < 10) then return end
+  local v = victimOf(target)
+  if not v then return end
+  local rec = Core.newRecord("A", v, { by = with })
+  finish(rec)
+  if DSD.Announce then DSD.Announce.assist(rec) end
+end
+
+-- an enemy player died and no PARTY_KILL of yours or your group's took it: an assist when you were on them
+local function onUnitDied(guid)
+  if Secret(guid) or not Str(guid) or not guid:find("^Player%-") or not Core.inWorld() then return end
+  local died = GetTime()
+  C_Timer.After(1, function()
+    if settled[guid] and settled[guid] >= died - 2 then return end
+    settled[guid] = GetTime()
+    if not Core.S().trackAssists then return end
+    if not engaged[guid] or died - engaged[guid] > 20 then return end
+    local v = victimOf(guid)
+    if not v then return end
+    local rec = Core.newRecord("A", v, { by = "someone else" })
+    finish(rec)
+    if DSD.Announce then DSD.Announce.assist(rec) end
+  end)
+end
+
+-- your death: the recap names the blow; it counts when that name is an enemy player seen around you
+local recapId
+local deathPending = false
+
+local function fromRecap()
+  if not (C_DeathRecap and C_DeathRecap.GetRecapEvents) then return nil end
+  local id = recapId
+  if C_DeathRecap.GetRecapLink then
+    local link = Str(call(C_DeathRecap.GetRecapLink))
+    if link then id = tonumber(link:match("|Hdeath:(%d+)|h")) or id end
+  end
+  local events = call(C_DeathRecap.GetRecapEvents, id)
+  if type(events) ~= "table" or Secret(events) or #events == 0 then return nil end
+  local blow = events[1]
+  for _, e in ipairs(events) do
+    if type(e) == "table" and Num(e.overkill) and Num(e.overkill) > 0 then blow = e break end
+  end
+  local name = type(blow) == "table" and Core.short(blow.sourceName) or nil
+  if name and not seen[name] and not name:find(" ", 1, true) then
+    for full in pairs(seen) do if Core.firstName(full) == name then return full end end
+  end
+  return name
+end
+
+local function resolveDeath()
+  deathPending = false
+  local name = fromRecap()
+  local s = name and seen[name]
+  if not (s and s.enemy and GetTime() - s.t < 120) then
+    -- no enemy player named: still a death for the streak, but not a PvP death
+    return
+  end
+  local rec = Core.newRecord("D", { name = name, class = s.class, level = s.level, race = s.race })
+  finish(rec)
+  if DSD.Announce then DSD.Announce.death(rec) end
+end
+
+local function onPlayerDead()
+  local feign = call(UnitIsFeignDeath, "player")
+  if feign == true and not Secret(feign) then return end
+  -- any death ends the streak (as in DotA), PvP or not
+  Core.run.ended = Core.run.streak
+  Core.run.streak, Core.run.multi, Core.run.lastKillAt = 0, 0, nil
+  if not Core.S().trackDeaths or not Core.inWorld() or deathPending then return end
+  deathPending = true
+  C_Timer.After(1.5, resolveDeath)
+end
+
+----------------------------------------------------------------------------------------------------
+-- Events
+----------------------------------------------------------------------------------------------------
+
+local ev = CreateFrame("Frame")
+Core.eventFrame = ev
+local handlers = {}
+
+handlers.PARTY_KILL = onPartyKill
+handlers.UNIT_DIED = onUnitDied
+handlers.PLAYER_TARGET_DIED = function() onUnitDied(call(UnitGUID, "target")) end
+handlers.PLAYER_DEAD = onPlayerDead
+handlers.PLAYER_REGEN_DISABLED = function()
+  fight.active, fight.start = true, GetTime()
+  scanNameplates()
+end
+handlers.PLAYER_REGEN_ENABLED = function()
+  fight.active, fight.ended = false, GetTime()
+end
+handlers.NAME_PLATE_UNIT_ADDED = function(unit) Core.noteUnit(unit) end
+handlers.UPDATE_MOUSEOVER_UNIT = function() Core.noteUnit("mouseover") end
+handlers.PLAYER_TARGET_CHANGED = function()
+  Core.noteUnit("target")
+  local g = call(UnitGUID, "target")
+  if Str(g) and g:find("^Player%-") and call(UnitIsEnemy, "player", "target") == true then engaged[g] = GetTime() end
+end
+handlers.UNIT_TARGET = function(unit)
+  if unit and Str(unit) and (unit:find("^party") or unit:find("^raid")) then Core.noteUnit(unit .. "target") end
+end
+handlers.CHAT_MSG_SYSTEM = function(text)
+  text = Str(text)
+  local id = text and text:match("|Hdeath:(%d+)|h")
+  if id then recapId = tonumber(id) end
+end
+handlers.PLAYER_XP_UPDATE = function()
+  Core.updateSelf()
+  if DSD.Sync then DSD.Sync.statsChanged() end
+end
+handlers.PLAYER_LEVEL_UP = handlers.PLAYER_XP_UPDATE
+
+ev:SetScript("OnEvent", function(_, event, ...)
+  local fn = handlers[event]
+  if fn then
+    local ok, err = pcall(fn, ...)
+    if not ok and DSD.debug then print("DSD error in " .. event .. ": " .. tostring(err)) end
+  end
+end)
+
+function Core.start()
+  for event in pairs(handlers) do pcall(ev.RegisterEvent, ev, event) end
+  -- keep engaged-enemy marks fresh while you keep a target in a fight
+  C_Timer.NewTicker(2, function()
+    if not fight.active then return end
+    local g = call(UnitGUID, "target")
+    if Str(g) and g:find("^Player%-") and call(UnitIsEnemy, "player", "target") == true then engaged[g] = GetTime() end
+    scanNameplates()
+  end)
+end
+
+-- the smoke test and /dsd test use these
+Core._handlers = handlers
+Core._seen = seen
