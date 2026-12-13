@@ -63,7 +63,7 @@ Announce.DEATH_LINES = {
   "Ouch! That one goes in the highlight reel!",
   "Revenge is now on the menu!",
 }
--- a female voice teasing you about your death: death_f_01 ... death_f_10
+-- a female voice teasing you about your death: death_f_01 ... death_f_12
 Announce.DEATH_LINES_F = {
   "Aww, did you just die? Cute.",
   "Wow. You made that look easy. For them.",
@@ -75,6 +75,8 @@ Announce.DEATH_LINES_F = {
   "Oh honey. No.",
   "They will be laughing about that one for weeks.",
   "Back to the graveyard, champ!",
+  "You have been slain, sweetie!",
+  "Well. That was embarrassing.",
 }
 for i = 1, #Announce.DEATH_LINES do SLOTS[string.format("death_%02d", i)] = { title = "SLAIN", tier = "death" } end
 for i = 1, #Announce.DEATH_LINES_F do SLOTS[string.format("death_f_%02d", i)] = { title = "SLAIN", tier = "death" } end
@@ -83,7 +85,7 @@ Announce.SLOT_ORDER = { "first_blood", "double_kill", "triple_kill", "ultra_kill
   "dominating", "mega_kill", "unstoppable", "wicked_sick", "monster_kill", "godlike", "holy_shit", "kill", "an_enemy_has_been_slain", "an_ally_has_been_slain",
   "death_01", "death_02", "death_03", "death_04", "death_05", "death_06", "death_07", "death_08", "death_09", "death_10",
   "death_f_01", "death_f_02", "death_f_03", "death_f_04", "death_f_05", "death_f_06", "death_f_07", "death_f_08",
-  "death_f_09", "death_f_10" }
+  "death_f_09", "death_f_10", "death_f_11", "death_f_12" }
 
 ----------------------------------------------------------------------------------------------------
 -- Sound

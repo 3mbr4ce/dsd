@@ -34,7 +34,7 @@ your friends' characters. No guild needed. Type **`/dsd`**.
     kill times (a tie goes to the name first in the alphabet), the same for everyone.
   * A multi-kill and a streak on the same kill play one after the other, multi-kill first.
 * **Death calls**: when you die to an enemy player in the world, a random line plays (never the same twice in
-  a row): ten in a male announcer voice ("You have been slain!", "You have been deleted!", ...) and ten in a
+  a row): ten in a male announcer voice ("You have been slain!", "You have been deleted!", ...) and twelve in a
   female voice teasing you ("Aww, did you just die? Cute.", "Oh honey. No.", ...). Settings: Off, Male, Female or Mixed.
 * **Kill popups** in three styles: **Fire** (burning glow, flames, light rays, a slash and sparks, the title
   punches in; Grudgekeeper-like), **Modern** and **Blizzard**. Size and position adjustable.
@@ -98,7 +98,7 @@ tick **Use my own sound files** in the settings and **restart the game** (not ju
 | `death_09` | Ouch! That one goes in the highlight reel! |
 | `death_10` | Revenge is now on the menu! |
 
-`death_f_01` ... `death_f_10` (the female death calls):
+`death_f_01` ... `death_f_12` (the female death calls, recorded by the repository owner):
 
 | File | Line |
 |---|---|
@@ -112,6 +112,8 @@ tick **Use my own sound files** in the settings and **restart the game** (not ju
 | `death_f_08` | Oh honey. No. |
 | `death_f_09` | They will be laughing about that one for weeks. |
 | `death_f_10` | Back to the graveyard, champ! |
+| `death_f_11` | You have been slain, sweetie! |
+| `death_f_12` | Well. That was embarrassing. |
 
 For example `DSD/Media/Custom/an_ally_has_been_slain.mp3`. The death lines' built-in voices are espeak-ng
 placeholders too.
