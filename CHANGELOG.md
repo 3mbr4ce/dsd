@@ -12,6 +12,6 @@ First prototype.
 * Settings, minimap button, /dsd commands.
 * Days: first blood every day for the whole friend group (everyone hears it, with who killed whom), day-by-day
   dashboard and fights (< > and a calendar), All time as the main view.
-* Voice lines supplied by the author for 15 slots (the plain "kill" is a placeholder).
+* All voice lines supplied by the author.
 * Death calls: "You have been slain!" and nine funny variants (death_01..10), plus twelve female lines (death_f_01..12, recorded by the author); one at random when you die in world PvP (Off / Male / Female / Mixed).
 * Friend notifications: "An enemy has been slain" (a friend's kill) and "An ally has been slain" (a friend's death) on the receiving addons.

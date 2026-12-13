@@ -8,8 +8,7 @@
 --   modern  : a flat dark card with an accent bar, sliding in (the DWD / AWA palette).
 --   classic : a Blizzard dialog box with gold text.
 --
--- Voice lines (Media\Sounds\<slot>.ogg) were supplied by the repo owner; only "kill" is an
--- espeak-ng placeholder. Put your own files in
+-- Voice lines (Media\Sounds\<slot>.ogg) were supplied by the repo owner. Put your own files in
 -- Media\Custom\<slot>.ogg (or .mp3), tick "Use my own sound files" and restart the game: the slot names are the
 -- keys of SLOTS below. WoW addons cannot play video (.mp4); popups are textures and text animated in Lua.
 local ADDON, DSD = ...

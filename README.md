@@ -72,9 +72,8 @@ XP, item level and honorable kills go along every few minutes.
 WoW addons can only play **.ogg** and **.mp3** files that were there when the game started. Video (.mp4)
 cannot be played; popups are textures and text animated in Lua.
 
-The voice lines in `Media/Sounds` were supplied by the repository owner (converted to .ogg, with quieter
-copies for the volume setting). Only `kill` (a plain kill) is still a placeholder made for DSD with the
-espeak-ng speech synthesizer.
+All voice lines in `Media/Sounds` were supplied by the repository owner (converted to .ogg, with quieter
+copies for the volume setting).
 
 **Your own voice lines**: put files named after the slots into `DSD/Media/Custom/` (`.ogg` or `.mp3`),
 tick **Use my own sound files** in the settings and **restart the game** (not just `/reload`):
@@ -83,7 +82,7 @@ tick **Use my own sound files** in the settings and **restart the game** (not ju
 `mega_kill`, `unstoppable`, `wicked_sick`, `monster_kill`, `godlike`, `holy_shit`, `kill`,
 `an_enemy_has_been_slain` (a friend got a kill), `an_ally_has_been_slain` (a friend died)
 
-`death_01` ... `death_10` (your own death in world PvP, one at random):
+`death_01` ... `death_10` (the male death calls, your own death in world PvP, one at random):
 
 | File | Line |
 |---|---|
@@ -115,8 +114,7 @@ tick **Use my own sound files** in the settings and **restart the game** (not ju
 | `death_f_11` | You have been slain, sweetie! |
 | `death_f_12` | Well. That was embarrassing. |
 
-For example `DSD/Media/Custom/an_ally_has_been_slain.mp3`. The death lines' built-in voices are espeak-ng
-placeholders too.
+For example `DSD/Media/Custom/an_ally_has_been_slain.mp3`.
 
 The volume setting picks pre-made quieter copies (`Media/Sounds/v75`, `v50`, `v25`) of the built-in sounds;
 your own files play at full level on the chosen channel, so use the game's volume slider for that channel.
