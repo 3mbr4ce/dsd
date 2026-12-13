@@ -9,6 +9,8 @@
 ## Features
 
 * **Dashboard**: your kills, deaths, assists, KDA, current and best kill streak and rumbles, plus a table of every character in your group with level, XP, class, item level and online status.
+* **Your characters together**: your main and alts share all their data, so each one sees the others' kills and stats, and everything your friends sent.
+* **Resizable window**: drag the bottom-right corner, the lists and Highlights grow with it.
 * **Days and calendar**: All time by default. Step through the days or open the calendar to see who got how many kills on any day.
 * **Fights**: every kill, death and assist, yours and your friends'. Click one for the details: killing blow, zone, time, 1v1 or rumble (N vs M), and every ally and enemy around, in class colour with level and class.
 * **Highlights**: today's first blood, who is on a kill streak right now, the biggest rumble, today's top killers, the longest streak, the enemy your group hunts most, your nemesis and every manual change.
@@ -33,7 +35,7 @@
 
 Add your friends' characters with **+ Add Friend** (or `/dsd add First Last`, or target them first). DSD shares kills over hidden addon whispers, only between the characters on your list, so you don't need a guild. When you log in, it fetches everything you missed from whoever is online.
 
-* Your friends need DSD too, and you need to be on each other's list.
+* Your friends need DSD too, and you need to be on each other's list. Your own characters don't need adding: they share their data automatically.
 * Addon whispers only work within your faction, and trial or Veteran accounts can't send them.
 
 ## How it works

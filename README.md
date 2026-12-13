@@ -7,7 +7,7 @@ deaths and assists out in the world, notes who was in each fight (a clean 1v1 or
 your multi-kills and kill streaks with a DotA-style announcer and big kill popups, and shares all of it with
 your friends' characters. No guild needed. Type **`/dsd`**.
 
-**Version 0.9.2.** English only. Please report what you see in game.
+**Version 0.9.3.** English only. Please report what you see in game.
 
 <p align="center">
   <img src="docs/screenshots/dashboard.png" alt="Dashboard" width="49%">
@@ -25,6 +25,10 @@ your friends' characters. No guild needed. Type **`/dsd`**.
   or open the **Calendar** (a month grid with the group's kills per day; hover a day for everyone's K / D / A)
   and click a day. A day view ranks everyone by kills that day, shows that day's first blood (FB) and best
   streaks. The Fights tab follows the same day. Days run from local midnight to midnight.
+* **Your own characters**: every character on your account that runs DSD shares the same data, so your alt
+  sees your main's kills and stats (and everything your friends sent it) and the other way round. Your alts
+  show on the dashboard as "(your alt)". Don't add your own characters as friends: DSD does this by itself.
+* **Resizable window**: drag the bottom-right corner. Lists show more rows and Highlights spreads out.
 * **Add Friend**: on the first start the dashboard is empty with a big **+ Add Friend** button. Type a
   friend's character name (First Last), or target them first and the name is filled in.
 * **Fights**: every kill, death and assist (yours and your friends'), filter by All / Mine / Friends / Rumbles.
@@ -169,7 +173,7 @@ The volume setting picks pre-made quieter copies (`Media/Sounds/v75`, `v50`, `v2
 your own files play at full level on the chosen channel, so use the game's volume slider for that channel.
 
 ## Installation
-1. Download **DSD-0.9.2.zip** from [Releases](https://github.com/3mbr4ce/dsd/releases) and put the **`DSD`** folder into `<WoW Forever>/_forever_/Interface/AddOns/`
+1. Download **DSD-0.9.3.zip** from [Releases](https://github.com/3mbr4ce/dsd/releases) and put the **`DSD`** folder into `<WoW Forever>/_forever_/Interface/AddOns/`
    (the folder must contain `DSD.toc` directly).
 2. Start the game, then type `/dsd`.
 

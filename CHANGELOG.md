@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.3 (2026-12-13)
+* Wider window (900 px), so the Fights day arrows no longer overlap the list's arrows. Drag the bottom-right
+  corner to resize it: lists show more rows and Highlights spreads out. The size is remembered.
+* Your own characters: DSD's data is shared by every character on your account, so your main, your alts and
+  their friends' kills show on all of them (the last character you played saved the newest data). A character
+  of yours can no longer be a friend (that showed your main twice); such entries are dropped at login, and
+  your alts appear on the dashboard as "(your alt)".
+
 ## 0.9.2 (2026-12-13)
 * Demo mode: a small toggle in the settings (or `/dsd demo`) shows made-up friends, fights and stats in every
   view. Display only: real data stays untouched, keeps being tracked and shared, and nothing made up is sent or saved.

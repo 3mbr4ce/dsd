@@ -15,7 +15,7 @@ local ADDON, DSD = ...
 local Core = {}
 DSD.Core = Core
 
-DSD.VERSION = "0.9.2"
+DSD.VERSION = "0.9.3"
 DSD.TAGLINE = "Deal Some Death"
 
 ----------------------------------------------------------------------------------------------------
@@ -131,6 +131,39 @@ function Core.initDB()
   return db
 end
 
+----------------------------------------------------------------------------------------------------
+-- Your own characters. DSDDB is account-wide, so every character on this account that runs DSD shares the same
+-- records, friends and stats: your alt sees your main (and its friends' kills) and the other way round, with
+-- whatever the last played character saved. A character of yours is never a friend (that showed you twice).
+----------------------------------------------------------------------------------------------------
+
+function Core.isOwn(name)
+  name = Core.short(name)
+  if not name then return false end
+  if name:lower() == Core.me():lower() then return true end
+  local c = DSDDB.chars[name]
+  return (c and c.mine) and true or false
+end
+
+-- your other characters on this account (they have logged in with DSD), by name
+function Core.alts()
+  local me, out = Core.me(), {}
+  for name, c in pairs(DSDDB.chars) do
+    if c.mine and name ~= me then out[#out + 1] = name end
+  end
+  table.sort(out)
+  return out
+end
+
+-- drops friend entries that are your own characters (added before DSD knew they were yours)
+function Core.cleanOwnFriends()
+  local dropped = {}
+  for key, f in pairs(DSDDB.friends) do
+    if Core.isOwn(f.name) then DSDDB.friends[key] = nil dropped[#dropped + 1] = f.name end
+  end
+  return dropped
+end
+
 function Core.S() return DSDDB.settings end
 
 ----------------------------------------------------------------------------------------------------
@@ -176,6 +209,10 @@ function Core.addFriend(name)
   name = name:gsub("(%S)(%S*)", function(a, b) return a:upper() .. b:lower() end)
   if name:lower() == Core.me():lower() or name:lower() == Core.firstName(Core.me()):lower() then
     return false, "That is you."
+  end
+  if Core.isOwn(name) then
+    return false, name .. " is one of your own characters. DSD already shares everything between your characters, "
+      .. "so it shows up on its own."
   end
   if Core.friend(name) then return false, name .. " is already on your list." end
   DSDDB.friends[name:lower()] = { name = name, added = time() }

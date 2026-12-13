@@ -292,6 +292,28 @@ check("2 s popup gone after 2.5 s", not A.DSDPopup:IsShown())
 A.DSDDB.settings.popupDuration = 2.5
 check("popups ran", true)
 
+-- own characters share one DSDDB: never a friend of yourself, alts listed on the dashboard
+do
+  A.DSDDB.friends["ember brace"] = { name = "Ember Brace", added = 1 }          -- the alt had added the main
+  A.DSDDB.chars["Ember Alt"] = { level = 12, class = "MAGE", mine = true, seen = A.time() - 3600 }
+  A.DSDDB.friends["ember alt"] = { name = "Ember Alt", added = 1 }
+  local dropped = a.Core.cleanOwnFriends()
+  check("own: main and alt dropped from friends", #dropped == 2 and not A.DSDDB.friends["ember brace"]
+    and not A.DSDDB.friends["ember alt"] and A.DSDDB.friends["kara stone"] ~= nil, #dropped)
+  check("own: alts listed", a.Core.alts()[1] == "Ember Alt" and #a.Core.alts() == 1)
+  check("own: alt can't be added as friend", not a.Core.addFriend("Ember Alt"))
+  check("own: friend still addable", a.Core.isOwn("Kara Stone") == false)
+  a.UI.selectTab("dashboard")
+  check("own: dashboard renders", a.UI.activeTab == "dashboard")
+  A.DSDDB.chars["Ember Alt"] = nil
+end
+
+-- resizing: pages lay out for a bigger window
+for name, pg in pairs(a.UI.pages) do
+  if pg.layout then pg.layout(1300, 800) pg.layout(a.UI.PAGE_W, a.UI.PAGE_H) end
+end
+check("resize layouts ran", true)
+
 -- manual entries: add a missed kill, remove one of yours; shared and marked for everyone
 do
   local kBefore = a.Core.kda()["Ember Brace"].k

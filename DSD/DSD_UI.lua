@@ -7,7 +7,9 @@ local L = DSD.L
 local ui = {}
 UI.ui = ui
 UI.MEDIA = "Interface\\AddOns\\DSD\\Media\\"
-UI.W, UI.H = 780, 540
+UI.W, UI.H = 900, 540          -- default and smallest size; drag the bottom-right corner to make it bigger
+UI.MAX_W, UI.MAX_H = 1600, 1100
+UI.PAGE_W, UI.PAGE_H = 862, 428   -- a page's size in the default window (the layouts grow from there)
 UI.activeTab = "dashboard"
 UI.pages = {}
 
@@ -82,8 +84,16 @@ function UI.create()
   if ui.frame then return ui.frame end
   local template = BackdropTemplateMixin and "BackdropTemplate" or nil
   local f = Style.panel("Frame", "DSDMainFrame", UIParent, "app", template)
-  f:SetSize(UI.W, UI.H)
+  local size = DSDDB.size
+  if type(size) == "table" and tonumber(size.w) and tonumber(size.h) then
+    f:SetSize(math.max(UI.W, math.min(UI.MAX_W, size.w)), math.max(UI.H, math.min(UI.MAX_H, size.h)))
+  else
+    f:SetSize(UI.W, UI.H)
+  end
   f:SetFrameStrata("DIALOG")
+  if f.SetResizable then f:SetResizable(true) end
+  if f.SetResizeBounds then f:SetResizeBounds(UI.W, UI.H, UI.MAX_W, UI.MAX_H)
+  elseif f.SetMinResize then f:SetMinResize(UI.W, UI.H) if f.SetMaxResize then f:SetMaxResize(UI.MAX_W, UI.MAX_H) end end
   f:SetMovable(true)
   f:EnableMouse(true)
   f:RegisterForDrag("LeftButton")
@@ -96,6 +106,22 @@ function UI.create()
   else
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
   end
+  -- resize grip, bottom right
+  local grip = CreateFrame("Button", nil, f)
+  grip:SetSize(16, 16)
+  grip:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 3)
+  grip:SetFrameLevel(f:GetFrameLevel() + 30)
+  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+  grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+  grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+  grip:SetScript("OnMouseDown", function() f:StartSizing("BOTTOMRIGHT") end)
+  grip:SetScript("OnMouseUp", function()
+    f:StopMovingOrSizing()
+    DSDDB.size = { w = math.floor(f:GetWidth() + 0.5), h = math.floor(f:GetHeight() + 0.5) }
+    UI.savePosition()
+    UI.refresh()
+  end)
+  ui.grip = grip
   f:Hide()
   tinsert(UISpecialFrames, "DSDMainFrame")     -- ESC closes the dashboard
   ui.frame = f
@@ -161,6 +187,11 @@ local function newPage(name, refresh)
   p:SetPoint("BOTTOMRIGHT", ui.content, "BOTTOMRIGHT", -10, 10)
   p:Hide()
   UI.pages[name] = { frame = p, refresh = refresh }
+  -- pages adapt to the window size: page.layout(width, height) when it has one
+  p:SetScript("OnSizeChanged", function(_, w, h)
+    local pg = UI.pages[name]
+    if pg.layout and w and h and w > 0 and h > 0 then pg.layout(w, h) end
+  end)
   return UI.pages[name]
 end
 
@@ -394,11 +425,11 @@ function UI.buildDashboard()
     { w = 40, key = "D", justify = "CENTER" }, { w = 40, key = "A", justify = "CENTER" },
     { w = 50, key = "KDA", justify = "CENTER" }, { w = 44, key = "Best", justify = "CENTER" },
     { w = 52, key = "iLvl", justify = "CENTER" }, { w = 96, key = "Status" } }
-  local lst = UI.list(p, 11, 21, COLS, {
+  local lst = UI.list(p, 40, 21, COLS, {
     header = true,
     render = function(row, it)
       local c = row.cells
-      c[1]:SetText(Announce.classColored(it.name, it.c.class) .. (it.me and "  |cff94a3b8(you)|r" or "")
+      c[1]:SetText(Announce.classColored(it.name, it.c.class) .. (it.me and "  |cff94a3b8(you)|r" or it.alt and "  |cff94a3b8(your alt)|r" or "")
         .. (it.fb and "  |cffff4040FB|r" or ""))
       c[2]:SetText(it.c.level or "--")
       c[3]:SetText((it.c.xp and it.c.xpMax and it.c.xpMax > 0) and string.format("%d%%", it.c.xp / it.c.xpMax * 100) or "--")
@@ -408,6 +439,7 @@ function UI.buildDashboard()
       c[9]:SetText(UI.day and (it.s.best or 0) or (DSDDB.best[it.name] or 0))
       c[10]:SetText(it.c.ilvl or "--")
       if it.me then c[11]:SetText("|cff34d399online|r")
+      elseif it.alt then c[11]:SetText(it.c.seen and ("played " .. UI.ago(it.c.seen)) or "your alt")
       elseif it.f and it.f.online then c[11]:SetText("|cff34d399online|r")
       elseif it.f and it.f.lastSeen then c[11]:SetText(UI.ago(it.f.lastSeen))
       else c[11]:SetText("|cff64748bnot connected|r") end
@@ -425,6 +457,8 @@ function UI.buildDashboard()
   })
   lst:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -88)
   lst:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+  lst:SetVisibleRows(11)
+  page.layout = function(w, h) lst:SetVisibleRows(11 + math.floor((h - UI.PAGE_H) / 21)) end
 
   -- first start: nobody to show yet
   local empty = Style.panel("Frame", nil, lst, "card")
@@ -472,9 +506,14 @@ function UI.buildDashboard()
       fbLine:SetText(day and "No first blood that day" or "No first blood yet today")
     end
     local data = { { name = me, me = true, c = DSDDB.chars[me] or {}, s = kda[me] or zero } }
+    for _, name in ipairs(Core.alts()) do
+      data[#data + 1] = { name = name, alt = true, c = DSDDB.chars[name] or {}, s = kda[name] or zero }
+    end
     local friends = Core.friendList()
     for _, fr in ipairs(friends) do
+      if not Core.isOwn(fr.name) then
       data[#data + 1] = { name = fr.name, f = fr, c = DSDDB.chars[fr.name] or {}, s = kda[fr.name] or zero }
+      end
     end
     if day then
       for _, it in ipairs(data) do it.fb = fb and fb.who == it.name end
@@ -485,7 +524,7 @@ function UI.buildDashboard()
       end)
     end
     lst:SetData(data, true)
-    if #friends == 0 then empty:Show() else empty:Hide() end
+    if #friends == 0 and #Core.alts() == 0 then empty:Show() else empty:Hide() end
   end
 end
 
@@ -510,7 +549,7 @@ function UI.buildFights()
 
   local COLS = { { w = 72, key = "When" }, { w = 112, key = "Who" }, { w = 54, key = "Event" },
     { w = 126, key = "Enemy" }, { w = 60, key = "Fight", justify = "CENTER" } }
-  local lst = UI.list(p, 16, 21, COLS, {
+  local lst = UI.list(p, 50, 21, COLS, {
     header = true,
     render = function(row, r)
       local c = row.cells
@@ -527,6 +566,11 @@ function UI.buildFights()
   })
   lst:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -28)
   lst:SetWidth(440)
+  lst:SetVisibleRows(16)
+  page.layout = function(w, h)
+    lst:SetWidth(440 + math.floor(math.max(0, w - UI.PAGE_W) * 0.4))
+    lst:SetVisibleRows(16 + math.floor((h - UI.PAGE_H) / 21))
+  end
   lst:SetEmptyText("No world PvP yet. Kills, deaths and assists out in the world land here.")
   local star = Style.text(p, 9.5, "textMuted")
   star:SetPoint("TOPLEFT", lst, "BOTTOMLEFT", 0, -4)
@@ -650,17 +694,38 @@ function UI.buildHighlights()
     return b
   end
 
-  local W, GAP, H = 362, 8, 86
-  local fb = box("FIRST BLOOD TODAY", "redText", 0, 0, W * 2 + GAP, 62)
+  local GAP = 8
+  local fb = box("FIRST BLOOD TODAY", "redText", 0, 0, 100, 62)
   local boxes = {
-    streaks = box("ON A KILL STREAK NOW", "amberText", 0, -70, W, H),
-    rumble = box("BIGGEST RUMBLE", "amberText", W + GAP, -70, W, H),
-    killers = box("TOP KILLERS TODAY", "emeraldTxt", 0, -70 - (H + GAP), W, H),
-    longest = box("LONGEST KILL STREAK", "amberText", W + GAP, -70 - (H + GAP), W, H),
-    hunted = box("MOST HUNTED ENEMY", "emeraldTxt", 0, -70 - 2 * (H + GAP), W, H),
-    nemesis = box("NEMESIS (KILLED US MOST)", "redText", W + GAP, -70 - 2 * (H + GAP), W, H),
-    manual = box("MANUAL CHANGES (ADDED OR REMOVED BY HAND)", "amberText", 0, -70 - 3 * (H + GAP), W * 2 + GAP, 76),
+    streaks = box("ON A KILL STREAK NOW", "amberText", 0, 0, 100, 100),
+    rumble = box("BIGGEST RUMBLE", "amberText", 0, 0, 100, 100),
+    killers = box("TOP KILLERS TODAY", "emeraldTxt", 0, 0, 100, 100),
+    longest = box("LONGEST KILL STREAK", "amberText", 0, 0, 100, 100),
+    hunted = box("MOST HUNTED ENEMY", "emeraldTxt", 0, 0, 100, 100),
+    nemesis = box("NEMESIS (KILLED US MOST)", "redText", 0, 0, 100, 100),
+    manual = box("MANUAL CHANGES (ADDED OR REMOVED BY HAND)", "amberText", 0, 0, 100, 76),
   }
+  local GRID = { { "streaks", "rumble" }, { "killers", "longest" }, { "hunted", "nemesis" } }
+  local manualLines = 4
+  page.layout = function(w, h)
+    local W = math.floor((w - GAP) / 2)
+    local manualH = 76 + math.max(0, math.floor((h - UI.PAGE_H) / 3))
+    local H = math.floor((h - 70 - manualH - 3 * GAP) / 3)
+    fb:SetSize(w, 62)
+    for row, pair in ipairs(GRID) do
+      for col, key in ipairs(pair) do
+        local b = boxes[key]
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", p, "TOPLEFT", (col - 1) * (W + GAP), -70 - (row - 1) * (H + GAP))
+        b:SetSize(W, H)
+      end
+    end
+    boxes.manual:ClearAllPoints()
+    boxes.manual:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -70 - 3 * (H + GAP))
+    boxes.manual:SetSize(w, manualH)
+    manualLines = math.max(4, math.floor((manualH - 26) / 13))
+  end
+  page.layout(UI.PAGE_W, UI.PAGE_H)
 
   local function who(name)
     return Announce.classColored(name, (DSDDB.chars[name] or {}).class)
@@ -718,7 +783,7 @@ function UI.buildHighlights()
     boxes.nemesis.body:SetText(#lines > 0 and table.concat(lines, "\n") or muted("Nobody has killed us. Yet."))
 
     lines = {}
-    for _, r in ipairs(Core.manualLog(4)) do lines[#lines + 1] = UI.manualText(r) end
+    for _, r in ipairs(Core.manualLog(manualLines)) do lines[#lines + 1] = UI.manualText(r) end
     boxes.manual.body:SetText(#lines > 0 and table.concat(lines, "\n")
       or muted("No manual changes. Kills, deaths and assists added or removed by hand show up here for everyone."))
   end
@@ -907,7 +972,7 @@ function UI.buildFriends()
     { w = 50, key = "Lv", justify = "CENTER" }, { w = 80, key = "Records", justify = "CENTER" },
     { w = 70, key = "DSD", justify = "CENTER" } }
   local lst
-  lst = UI.list(p, 14, 24, COLS, {
+  lst = UI.list(p, 40, 24, COLS, {
     header = true,
     onRowCreated = function(row)
       row.remove = UI.button(row, 70, 18, "Remove", "dangerHover")
@@ -947,6 +1012,8 @@ function UI.buildFriends()
   })
   lst:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -56)
   lst:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+  lst:SetVisibleRows(14)
+  page.layout = function(w, h) lst:SetVisibleRows(14 + math.floor((h - UI.PAGE_H) / 24)) end
   lst:SetEmptyText("Nobody yet. Click \"+ Add Friend\" and type a character name (First Last).")
 
   page.refresh = function() lst:SetData(Core.friendList(), true) end

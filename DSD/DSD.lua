@@ -56,6 +56,10 @@ boot:SetScript("OnEvent", function(self, event, name)
     Core.initDB()
   elseif event == "PLAYER_LOGIN" then
     Core.updateSelf()
+    for _, name in ipairs(Core.cleanOwnFriends()) do
+      UI.say(name .. " is one of your own characters, so it is no longer on your friend list. It still shows on "
+        .. "the dashboard: your characters share their data.")
+    end
     UI.create()
     UI.applySettings()
     Core.start()
