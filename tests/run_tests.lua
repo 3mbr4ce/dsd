@@ -72,7 +72,8 @@ M.advance(2)
 check("first blood announced", table.concat(A.played, " "):find("first_blood", 1, true))
 check("B got A's kill live", B.DSDDB.records["Ember Brace-1"] ~= nil)
 check("B popup shown for friend kill", B.DSDPopup ~= nil)
-check("B heard an enemy has been slain", table.concat(B.played, " "):find("an_enemy_has_been_slain", 1, true))
+check("B heard first blood for A's first kill of the day", table.concat(B.played, " "):find("first_blood", 1, true))
+check("B saw who drew first blood", B.DSDDB.fbSeen and B.DSDDB.fbSeen[a.Core.today()] == "Ember Brace-1")
 
 -- multi-kill and streak: kills 2..12 quickly
 local played = {}
@@ -106,6 +107,7 @@ for k = 2, 12 do
   end
 end
 check("best streak", A.DSDDB.best["Ember Brace"] == 12)
+check("B heard an enemy has been slain for later kills", table.concat(B.played, " "):find("an_enemy_has_been_slain", 1, true))
 
 -- multi-kill window: a kill after 20 s is not a double kill
 M.advance(30)
@@ -182,6 +184,62 @@ local cnt = 0 for _ in pairs(C.DSDDB.records) do cnt = cnt + 1 end
 C.fire("CHAT_MSG_ADDON", "DSD1", "R~Evil Guy-1~K~1~X~~~~~~~~~~", "WHISPER", "Evil Guy")
 local cnt2 = 0 for _ in pairs(C.DSDDB.records) do cnt2 = cnt2 + 1 end
 check("messages from non-friends ignored", cnt == cnt2)
+
+-- a new day: first blood again, for everyone. B and C kill in the same second: one first blood by the records.
+M.jump(86400)
+online["Ember Brace"] = true
+local day2 = a.Core.today()
+check("new day", day2 ~= a.Core.dayKey(A.DSDDB.records["Ember Brace-1"].t))
+B.units.nameplate1 = { name = "Day", surname = "Two", level = 30, class = "ROGUE", race = "Orc", guid = "Player-9-Day2", enemy = true }
+B.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+local pb, pa = #B.played, #A.played
+B.fire("PARTY_KILL", "Player-1-Kara", "Player-9-Day2")
+M.advance(3)
+local function heard(env, from, slot)
+  for i = from + 1, #env.played do if env.played[i]:find(slot .. ".ogg", 1, true) then return true end end
+  return false
+end
+check("day 2: B's own first blood", heard(B, pb, "first_blood"))
+check("day 2: A hears B's first blood", heard(A, pa, "first_blood"))
+pa = #A.played
+A.units.nameplate44 = { name = "Sec", surname = "Ond", level = 30, class = "ROGUE", race = "Orc", guid = "Player-9-Sec", enemy = true }
+A.fire("NAME_PLATE_UNIT_ADDED", "nameplate44")
+A.fire("PARTY_KILL", "Player-1-Ember", "Player-9-Sec")
+M.advance(3)
+check("day 2: A's next kill is no first blood", not heard(A, pa, "first_blood"))
+check("day 2 first blood agreed", a.Core.firstBlood(day2).who == "Kara Stone" and b.Core.firstBlood(day2).who == "Kara Stone")
+local k2 = a.Core.kda(day2)
+check("day 2 KDA", k2["Ember Brace"].k == 1 and k2["Kara Stone"].k == 1, k2["Ember Brace"] and k2["Ember Brace"].k)
+check("all-time KDA still totals", a.Core.kda()["Ember Brace"].k == 15, a.Core.kda()["Ember Brace"].k)
+check("days listed", #a.Core.days() == 2)
+a.UI.show(true)
+a.UI.selectTab("dashboard")
+a.UI.stepDay(1)
+check("step to today", a.UI.day == day2, tostring(a.UI.day))
+a.UI.stepDay(1)
+check("step to yesterday", a.UI.day ~= nil and a.UI.day < day2)
+a.UI.stepDay(1)
+check("step wraps to all time", a.UI.day == nil)
+a.UI.openCalendar()
+check("calendar opens", A.DSDCalendar:IsShown())
+A.DSDCalendar.cells[15]:Click()
+a.UI.selectTab("fights")
+a.UI.setDay(day2)
+a.UI.setDay(nil)
+
+-- day 3: A and B kill in the same second, before either hears the other: both call it, the records decide
+M.jump(86400)
+local day3 = a.Core.today()
+A.units.nameplate45 = { name = "Tie", surname = "A", level = 30, class = "ROGUE", race = "Orc", guid = "Player-9-TieA", enemy = true }
+B.units.nameplate45 = { name = "Tie", surname = "B", level = 30, class = "ROGUE", race = "Orc", guid = "Player-9-TieB", enemy = true }
+A.fire("NAME_PLATE_UNIT_ADDED", "nameplate45") B.fire("NAME_PLATE_UNIT_ADDED", "nameplate45")
+pa, pb = #A.played, #B.played
+A.fire("PARTY_KILL", "Player-1-Ember", "Player-9-TieA")
+B.fire("PARTY_KILL", "Player-1-Kara", "Player-9-TieB")
+M.advance(4)
+check("tie: both called their own first blood", heard(A, pa, "first_blood") and heard(B, pb, "first_blood"))
+local fa, fb3 = a.Core.firstBlood(day3), b.Core.firstBlood(day3)
+check("tie: both agree on one first blood", fa and fb3 and fa.id == fb3.id, (fa and fa.id) .. " / " .. (fb3 and fb3.id))
 
 -- UI: every page refreshes, every look, popups in every style
 for _, skin in ipairs({ "modern", "classic", "grudge" }) do

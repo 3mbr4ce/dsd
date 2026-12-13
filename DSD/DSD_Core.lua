@@ -214,16 +214,47 @@ function Core.store(rec)
   return true
 end
 
--- K / D / A per character from every record we hold
-function Core.kda()
+----------------------------------------------------------------------------------------------------
+-- Days. A day runs from local midnight to midnight ("2026-12-13"). Every friend works it out from the record's
+-- own time, so a record lands on the same day for everyone in the same time zone.
+----------------------------------------------------------------------------------------------------
+
+function Core.dayKey(t) return date("%Y-%m-%d", t or time()) end
+function Core.today() return Core.dayKey(time()) end
+
+-- the day's first blood: its earliest kill by anyone we know of (a tie goes to the lower id). Everyone ends up
+-- with the same answer once their records are synced, whoever announced first.
+function Core.firstBlood(day)
+  local best
+  for _, r in pairs(DSDDB.records) do
+    if r.kind == "K" and r.t and Core.dayKey(r.t) == day then
+      if not best or r.t < best.t or (r.t == best.t and r.id < best.id) then best = r end
+    end
+  end
+  return best
+end
+
+-- every day that has records, newest first (today always included)
+function Core.days()
+  local set, out = { [Core.today()] = true }, {}
+  for _, r in pairs(DSDDB.records) do if r.t then set[Core.dayKey(r.t)] = true end end
+  for d in pairs(set) do out[#out + 1] = d end
+  table.sort(out, function(a, b) return a > b end)
+  return out
+end
+
+-- K / D / A per character from every record we hold; day: only that day ("YYYY-MM-DD"), nil for all time.
+-- best = the highest kill streak seen in those records.
+function Core.kda(day)
   local out = {}
   for _, r in pairs(DSDDB.records) do
     local who = r.who
-    if who then
-      local s = out[who] or { k = 0, d = 0, a = 0, rumbles = 0 }
+    if who and (not day or (r.t and Core.dayKey(r.t) == day)) then
+      local s = out[who] or { k = 0, d = 0, a = 0, rumbles = 0, best = 0 }
       out[who] = s
       if r.kind == "K" then s.k = s.k + 1 elseif r.kind == "D" then s.d = s.d + 1 elseif r.kind == "A" then s.a = s.a + 1 end
       if r.rumble then s.rumbles = s.rumbles + 1 end
+      if r.kind == "K" and (r.st or 0) > s.best then s.best = r.st end
     end
   end
   return out
@@ -383,7 +414,7 @@ Core.run = { kills = 0, streak = 0, multi = 0, lastKillAt = nil }   -- this logi
 -- what the announcer should call out for the kill just made: a list of slots, multi-kill first
 function Core.callouts(run)
   local out = {}
-  if run.kills == 1 then
+  if run.firstBlood then              -- the first kill of the day, by anyone in your friend group
     out[#out + 1] = "first_blood"
   end
   if run.multi >= 2 then
@@ -489,8 +520,12 @@ local function onPartyKill(attacker, target)
     if not Core.S().trackKills then return end
     local v = victimOf(target)
     if not v then return end
+    local today = Core.today()
+    local firstOfDay = Core.firstBlood(today) == nil
     local run = registerKill()
+    run.firstBlood = firstOfDay
     local rec = Core.newRecord("K", v, { st = run.streak, mk = run.multi })
+    if firstOfDay then DSDDB.fbSeen = DSDDB.fbSeen or {} DSDDB.fbSeen[today] = rec.id end
     finish(rec)
     if DSD.Announce then DSD.Announce.ownKill(rec, Core.callouts(run)) end
     return

@@ -6,6 +6,8 @@ local timers = {}
 M.unknown = {}
 
 M.clients = {}
+-- the wall clock jumps (a new day) without running frames
+function M.jump(s) clock = clock + s end
 local function step(target)
   while true do
     table.sort(timers, function(a, b) return a.at < b.at end)
@@ -81,7 +83,7 @@ function M.newClient(identity)
   env.sent = {}
   env.played = {}
   function env.GetTime() return now end
-  function env.time() return clock end
+  function env.time(t) if t then return os.time(t) end return clock end
   env.date = os.date
   function env.CreateFrame(kind, name, parent, template)
     local f = setmetatable({ kind = kind, parent = parent }, Obj)

@@ -12,6 +12,10 @@ your friends' characters. No guild needed. Type **`/dsd`**.
 ## Features
 * **Dashboard**: your K / D / A, KDA, current and best kill streak, rumbles, and a table of every character:
   you and your friends, with level, XP, class, item level, K / D / A, KDA, best streak and online status.
+* **Days and calendar**: the dashboard shows **All time** by default. Step through the days with **< >**,
+  or open the **Calendar** (a month grid with the group's kills per day; hover a day for everyone's K / D / A)
+  and click a day. A day view ranks everyone by kills that day, shows that day's first blood (FB) and best
+  streaks. The Fights tab follows the same day. Days run from local midnight to midnight.
 * **Add Friend**: on the first start the dashboard is empty with a big **+ Add Friend** button. Type a
   friend's character name (First Last), or target them first and the name is filled in.
 * **Fights**: every kill, death and assist (yours and your friends'), filter by All / Mine / Friends / Rumbles.
@@ -24,7 +28,10 @@ your friends' characters. No guild needed. Type **`/dsd`**.
   * Kill streaks, kills without dying: 3 Killing Spree, 4 Dominating, 5 Mega Kill, 6 Unstoppable,
     7 Wicked Sick, 8 M-m-m-Monster Kill, 9 Godlike, 10 Holy Shit (shown as **Beyond Godlike**),
     then a random streak call for every kill after 10. Any death ends the streak.
-  * First Blood: your first kill after logging in.
+  * **First Blood, every day**: the first kill of the day by anyone in your friend group. Everyone's addon
+    plays the first blood sound with a popup naming who killed which enemy player. If two friends kill in the
+    same moment, each may hear their own first blood called; the stats then show the real first one by the
+    kill times (a tie goes to the name first in the alphabet), the same for everyone.
   * A multi-kill and a streak on the same kill play one after the other, multi-kill first.
 * **Kill popups** in three styles: **Fire** (burning glow, flames, light rays, a slash and sparks, the title
   punches in; Grudgekeeper-like), **Modern** and **Blizzard**. Size and position adjustable.

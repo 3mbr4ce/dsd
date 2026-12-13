@@ -10,4 +10,6 @@ First prototype.
 * Kill popups: Fire, Modern, Blizzard. Window looks: Modern, Blizzard, Grudge.
 * Friends: hidden addon whispers, record IDs, live sharing, login catch-up and relaying.
 * Settings, minimap button, /dsd commands.
+* Days: first blood every day for the whole friend group (everyone hears it, with who killed whom), day-by-day
+  dashboard and fights (< > and a calendar), All time as the main view.
 * Friend notifications: "An enemy has been slain" (a friend's kill) and "An ally has been slain" (a friend's death) on the receiving addons.

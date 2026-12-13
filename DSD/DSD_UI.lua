@@ -144,6 +144,7 @@ function UI.create()
   UI.buildFriends()
   UI.buildSettings()
   UI.buildAddFriend()
+  UI.buildCalendar()
 
   Style.onSkinChanged(layout)
   Core.onChange(UI.refresh)
@@ -158,6 +159,195 @@ local function newPage(name, refresh)
   p:Hide()
   UI.pages[name] = { frame = p, refresh = refresh }
   return UI.pages[name]
+end
+
+----------------------------------------------------------------------------------------------------
+-- Days: the dashboard and the fights list show all time (UI.day = nil) or one day ("YYYY-MM-DD")
+----------------------------------------------------------------------------------------------------
+
+UI.day = nil
+local navs = {}
+
+function UI.dayLabel(day)
+  if not day then return "All time" end
+  if day == Core.today() then return "Today" end
+  local y, m, d = day:match("^(%d+)-(%d+)-(%d+)$")
+  local t = time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 })
+  if Core.dayKey(time() - 86400) == day then return "Yesterday" end
+  return date("%a %d %b %Y", t)
+end
+
+function UI.setDay(day)
+  UI.day = day
+  UI.refresh()
+end
+
+-- step through: All time -> today -> yesterday -> ... (only days with records) -> All time
+function UI.stepDay(dir)
+  local days = Core.days()
+  local list = { false }
+  for _, d in ipairs(days) do list[#list + 1] = d end
+  local idx = 1
+  for i, d in ipairs(list) do if d == (UI.day or false) then idx = i end end
+  idx = idx + dir
+  if idx < 1 then idx = #list elseif idx > #list then idx = 1 end
+  UI.setDay(list[idx] or nil)
+end
+
+-- "<  Today  >  Calendar" row; returns the frame (its refresh() updates the label)
+function UI.dayNav(parent)
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetSize(330, 22)
+  local prev = UI.button(f, 22, 20, nil, "slate")
+  prev:SetLabel("<")
+  prev:SetPoint("LEFT", f, "LEFT", 0, 0)
+  prev:SetTooltip("Previous day")
+  local label = Style.text(f, 12, "amberText")
+  label:SetPoint("LEFT", prev, "RIGHT", 6, 0)
+  label:SetWidth(150)
+  label:SetJustifyH("CENTER")
+  local nxt = UI.button(f, 22, 20, nil, "slate")
+  nxt:SetLabel(">")
+  nxt:SetPoint("LEFT", label, "RIGHT", 6, 0)
+  nxt:SetTooltip("Next day")
+  local cal = UI.button(f, 80, 20, "Calendar", "slate")
+  cal:SetPoint("LEFT", nxt, "RIGHT", 6, 0)
+  local all = UI.button(f, 66, 20, "All time", "slate")
+  all:SetPoint("LEFT", cal, "RIGHT", 4, 0)
+  -- "<" goes back in time (older days), ">" forward towards today and then All time
+  prev:SetScript("OnClick", function() UI.stepDay(1) end)
+  nxt:SetScript("OnClick", function() UI.stepDay(-1) end)
+  cal:SetScript("OnClick", function() UI.openCalendar() end)
+  all:SetScript("OnClick", function() UI.setDay(nil) end)
+  function f.refresh()
+    label:SetText(UI.dayLabel(UI.day))
+    all:SetSelected(UI.day == nil)
+  end
+  navs[#navs + 1] = f
+  return f
+end
+
+-- a month grid: each day shows the friend group's kills; click a day to open it
+function UI.buildCalendar()
+  local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+  local c = Style.panel("Frame", "DSDCalendar", ui.frame, "app", template)
+  c:SetSize(330, 312)
+  c:SetPoint("TOP", ui.frame, "TOP", 0, -70)
+  c:SetFrameLevel(ui.frame:GetFrameLevel() + 40)
+  c:EnableMouse(true)
+  c:Hide()
+  ui.calendar = c
+  local now = date("*t", time())
+  c.year, c.month = now.year, now.month
+  local prev = UI.button(c, 24, 22, nil, "slate")
+  prev:SetLabel("<")
+  prev:SetPoint("TOPLEFT", c, "TOPLEFT", 14, -14)
+  local nxt = UI.button(c, 24, 22, nil, "slate")
+  nxt:SetLabel(">")
+  nxt:SetPoint("TOPRIGHT", c, "TOPRIGHT", -44, -14)
+  local close = UI.button(c, 24, 22, nil, "dangerHover")
+  close:SetLabel("X")
+  close:SetPoint("TOPRIGHT", c, "TOPRIGHT", -14, -14)
+  close:SetScript("OnClick", function() c:Hide() end)
+  local title = Style.text(c, 13, "amberText")
+  title:SetPoint("TOP", c, "TOP", -15, -18)
+  local WD = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
+  local CW, CH = 42, 36
+  for i, n in ipairs(WD) do
+    local fs = Style.text(c, 9.5, "textMuted")
+    fs:SetPoint("TOPLEFT", c, "TOPLEFT", 14 + (i - 1) * CW, -46)
+    fs:SetWidth(CW - 2)
+    fs:SetJustifyH("CENTER")
+    fs:SetText(n)
+  end
+  c.cells = {}
+  for i = 1, 42 do
+    local col, row = (i - 1) % 7, math.floor((i - 1) / 7)
+    local b = Style.panel("Button", nil, c, "card")
+    b:SetSize(CW - 2, CH - 2)
+    b:SetPoint("TOPLEFT", c, "TOPLEFT", 14 + col * CW, -60 - row * CH)
+    b.num = Style.text(b, 10, "textSec")
+    b.num:SetPoint("TOPLEFT", b, "TOPLEFT", 4, -3)
+    b.kills = Style.text(b, 11, "emeraldTxt")
+    b.kills:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -4, 4)
+    b:SetScript("OnClick", function(self)
+      if self.day then UI.setDay(self.day) c:Hide() end
+    end)
+    b:SetScript("OnEnter", function(self)
+      if not self.day or not GameTooltip then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(UI.dayLabel(self.day), 1, 0.82, 0)
+      local fb = Core.firstBlood(self.day)
+      if fb then GameTooltip:AddLine("First blood: " .. fb.who .. " on " .. (fb.foe or "?"), 1, 0.3, 0.3) end
+      local kda = Core.kda(self.day)
+      for who, st in pairs(kda) do
+        GameTooltip:AddLine(string.format("%s  K %d  D %d  A %d", who, st.k, st.d, st.a), 1, 1, 1)
+      end
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self)
+      if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end)
+    c.cells[i] = b
+  end
+  local hint = Style.text(c, 9.5, "textMuted")
+  hint:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 14, 12)
+  hint:SetText("Green: kills by you and your friends that day. Days run midnight to midnight.")
+  hint:SetWidth(300)
+  hint:SetJustifyH("LEFT")
+
+  function c.refresh()
+    title:SetText(date("%B %Y", time({ year = c.year, month = c.month, day = 1, hour = 12 })))
+    local first = date("*t", time({ year = c.year, month = c.month, day = 1, hour = 12 }))
+    local offset = (first.wday + 5) % 7                       -- Monday first
+    local last = date("*t", time({ year = c.year, month = c.month + 1, day = 0, hour = 12 })).day
+    local kills = {}
+    for _, r in pairs(DSDDB.records) do
+      if r.kind == "K" and r.t then local d = Core.dayKey(r.t) kills[d] = (kills[d] or 0) + 1 end
+    end
+    local today = Core.today()
+    for i, b in ipairs(c.cells) do
+      local dnum = i - offset
+      if dnum >= 1 and dnum <= last then
+        local key = string.format("%04d-%02d-%02d", c.year, c.month, dnum)
+        b.day = key
+        b:Show()
+        b.num:SetText(dnum)
+        b.kills:SetText(kills[key] and tostring(kills[key]) or "")
+        if key == UI.day then Style.setHighlight(b, "amberText")
+        elseif key == today then Style.setHighlight(b, "borderWin")
+        else Style.setHighlight(b, nil) end
+      else
+        b.day = nil
+        b:Hide()
+      end
+    end
+  end
+  prev:SetScript("OnClick", function()
+    c.month = c.month - 1
+    if c.month < 1 then c.month, c.year = 12, c.year - 1 end
+    c.refresh()
+  end)
+  nxt:SetScript("OnClick", function()
+    c.month = c.month + 1
+    if c.month > 12 then c.month, c.year = 1, c.year + 1 end
+    c.refresh()
+  end)
+end
+
+function UI.openCalendar()
+  local c = ui.calendar
+  if UI.day then
+    local y, m = UI.day:match("^(%d+)-(%d+)")
+    c.year, c.month = tonumber(y), tonumber(m)
+  end
+  c.refresh()
+  c:Show()
+end
+
+local function refreshNavs()
+  for _, n in ipairs(navs) do n.refresh() end
+  if ui.calendar and ui.calendar:IsShown() then ui.calendar.refresh() end
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -182,8 +372,13 @@ function UI.buildDashboard()
     cards[i] = card
   end
 
-  local cap = UI.label(p, "CHARACTERS", 10, "textMuted")
-  cap:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -68)
+  local nav = UI.dayNav(p)
+  nav:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -64)
+  local fbLine = Style.text(p, 10.5, "textSec")
+  fbLine:SetPoint("LEFT", nav, "LEFT", 380, 0)
+  fbLine:SetWidth(250)
+  fbLine:SetJustifyH("LEFT")
+  if fbLine.SetWordWrap then fbLine:SetWordWrap(false) end
   local sync = UI.button(p, 90, 20, "Sync now", "slate")
   sync:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -64)
   sync:SetScript("OnClick", function()
@@ -200,13 +395,14 @@ function UI.buildDashboard()
     header = true,
     render = function(row, it)
       local c = row.cells
-      c[1]:SetText(Announce.classColored(it.name, it.c.class) .. (it.me and "  |cff94a3b8(you)|r" or ""))
+      c[1]:SetText(Announce.classColored(it.name, it.c.class) .. (it.me and "  |cff94a3b8(you)|r" or "")
+        .. (it.fb and "  |cffff4040FB|r" or ""))
       c[2]:SetText(it.c.level or "--")
       c[3]:SetText((it.c.xp and it.c.xpMax and it.c.xpMax > 0) and string.format("%d%%", it.c.xp / it.c.xpMax * 100) or "--")
       c[4]:SetText(className(it.c.class))
       c[5]:SetText(it.s.k) c[6]:SetText(it.s.d) c[7]:SetText(it.s.a)
       c[8]:SetText(ratio(it.s))
-      c[9]:SetText(DSDDB.best[it.name] or 0)
+      c[9]:SetText(UI.day and (it.s.best or 0) or (DSDDB.best[it.name] or 0))
       c[10]:SetText(it.c.ilvl or "--")
       if it.me then c[11]:SetText("|cff34d399online|r")
       elseif it.f and it.f.online then c[11]:SetText("|cff34d399online|r")
@@ -247,20 +443,43 @@ function UI.buildDashboard()
 
   page.refresh = function()
     Core.updateSelf()
-    local kda = Core.kda()
+    refreshNavs()
+    local day = UI.day
+    local kda = Core.kda(day)
     local me = Core.me()
-    local mine = kda[me] or { k = 0, d = 0, a = 0, rumbles = 0 }
+    local zero = { k = 0, d = 0, a = 0, rumbles = 0, best = 0 }
+    local mine = kda[me] or zero
     cards[1].val:SetText(mine.k)
     cards[2].val:SetText(mine.d)
     cards[3].val:SetText(mine.a)
     cards[4].val:SetText(ratio(mine))
-    cards[5].val:SetText((Core.run.streak or 0) .. " / " .. (DSDDB.best[me] or 0))
+    if day then
+      UI.plain(cards[5].cap, "BEST STREAK")
+      cards[5].val:SetText(mine.best or 0)
+    else
+      UI.plain(cards[5].cap, "STREAK / BEST")
+      cards[5].val:SetText((Core.run.streak or 0) .. " / " .. (DSDDB.best[me] or 0))
+    end
     cards[6].val:SetText(mine.rumbles)
-    local zero = { k = 0, d = 0, a = 0, rumbles = 0 }
+    local fb = Core.firstBlood(day or Core.today())
+    if fb then
+      fbLine:SetText("|cffff4040First blood|r " .. (day and "" or "today ") .. date("%H:%M", fb.t) .. ": "
+        .. fb.who .. " on " .. Announce.classColored(fb.foe or "?", fb.fc))
+    else
+      fbLine:SetText(day and "No first blood that day" or "No first blood yet today")
+    end
     local data = { { name = me, me = true, c = DSDDB.chars[me] or {}, s = kda[me] or zero } }
     local friends = Core.friendList()
     for _, fr in ipairs(friends) do
       data[#data + 1] = { name = fr.name, f = fr, c = DSDDB.chars[fr.name] or {}, s = kda[fr.name] or zero }
+    end
+    if day then
+      for _, it in ipairs(data) do it.fb = fb and fb.who == it.name end
+      table.sort(data, function(a, b)
+        if a.s.k ~= b.s.k then return a.s.k > b.s.k end
+        if Core.ratio(a.s) ~= Core.ratio(b.s) then return Core.ratio(a.s) > Core.ratio(b.s) end
+        return a.name < b.name
+      end)
     end
     lst:SetData(data, true)
     if #friends == 0 then empty:Show() else empty:Hide() end
@@ -283,6 +502,8 @@ function UI.buildFights()
   }, 80, 20, function(v) filter = v UI.refresh() end)
   bar:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
   bar:Select("all")
+  local nav = UI.dayNav(p)
+  nav:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
 
   local COLS = { { w = 72, key = "When" }, { w = 112, key = "Who" }, { w = 54, key = "Event" },
     { w = 126, key = "Enemy" }, { w = 60, key = "Fight", justify = "CENTER" } }
@@ -292,7 +513,8 @@ function UI.buildFights()
       local c = row.cells
       c[1]:SetText(UI.ago(r.t))
       c[2]:SetText(r.who or "?")
-      c[3]:SetText(KIND[r.kind] or r.kind)
+      local fb = r.kind == "K" and r.t and Core.firstBlood(Core.dayKey(r.t))
+      c[3]:SetText((fb and fb.id == r.id) and "FIRST" or (KIND[r.kind] or r.kind))
       Style.setColor(c[3], KIND_COLOR[r.kind] or "textPri")
       c[4]:SetText(Announce.classColored(r.foe or "?", r.fc))
       c[5]:SetText(r.rumble and string.format("|cfffcd34d%dv%d|r", 1 + #(r.allies or {}), #(r.enemies or {})) or "1v1")
@@ -348,6 +570,8 @@ function UI.buildFights()
     lines[#lines + 1] = "Where: " .. (r.z or "?") .. (r.sub and r.sub ~= "" and (" - " .. r.sub) or "")
     lines[#lines + 1] = "When: " .. UI.date(r.t) .. "  (" .. UI.ago(r.t) .. ")"
     lines[#lines + 1] = "Fight: " .. fightType
+    local fb = r.kind == "K" and r.t and Core.firstBlood(Core.dayKey(r.t))
+    if fb and fb.id == r.id then lines[#lines + 1] = "|cffff4040First blood of " .. UI.dayLabel(Core.dayKey(r.t)) .. "|r" end
     if r.kind == "K" and r.st then
       lines[#lines + 1] = string.format("Streak: %d  ·  kills in a row: %d", r.st, r.mk or 1)
     end
@@ -368,7 +592,10 @@ function UI.buildFights()
 
   page.refresh = function()
     local me = Core.me()
+    refreshNavs()
+    local day = UI.day
     local data = Core.records(function(r)
+      if day and not (r.t and Core.dayKey(r.t) == day) then return false end
       if filter == "mine" then return r.who == me end
       if filter == "friends" then return r.who ~= me end
       if filter == "rumbles" then return r.rumble end

@@ -437,9 +437,24 @@ function Announce.death(rec)
     count = ended >= 3 and ("Your " .. ended .. " kill streak ended") or nil })
 end
 
--- a friend's kill or death, live from sync: "An enemy has been slain" / "An ally has been slain"
+-- a friend's kill or death, live from sync: "An enemy has been slain" / "An ally has been slain".
+-- The day's first kill in the friend group is First Blood for everyone, with its sound, whoever made it. Each
+-- addon calls it once a day: if two friends kill within the same moment, the one whose record arrives first is
+-- called out, and the stats then show whoever was really first by the records' times.
 function Announce.friendEvent(r)
   local s = Core.S()
+  if r.kind == "K" and r.t then
+    local day = Core.dayKey(r.t)
+    DSDDB.fbSeen = DSDDB.fbSeen or {}
+    local fb = Core.firstBlood(day)
+    if not DSDDB.fbSeen[day] and fb and fb.id == r.id then
+      DSDDB.fbSeen[day] = r.id
+      enqueue({ title = "FIRST BLOOD!", tier = 1, voice = "first_blood",
+        sub = Announce.classColored(r.who, (DSDDB.chars[r.who] or {}).class) .. " drew first blood on " .. Announce.foeText(r),
+        count = (r.z and ("in " .. r.z .. "  ·  ") or "") .. "a new day begins" })
+      return
+    end
+  end
   local voice = (r.kind == "K") and "an_enemy_has_been_slain" or (r.kind == "D") and "an_ally_has_been_slain" or nil
   if not voice then return end
   local silent = not s.friendSounds
@@ -449,7 +464,7 @@ function Announce.friendEvent(r)
   end
   if r.kind == "K" then
     -- the title shows their streak call when they have one, the voice is the ally notification
-    local slots = Core.callouts({ kills = 2, streak = r.st or 1, multi = r.mk or 1 })
+    local slots = Core.callouts({ streak = r.st or 1, multi = r.mk or 1 })
     local meta = SLOTS[slots[#slots]] or SLOTS.kill
     local title = (meta == SLOTS.kill) and (r.who .. " got a kill") or (r.who .. ": " .. meta.title)
     enqueue({ title = title, tier = meta.tier, voice = voice, silent = silent, small = true, noFx = true,
@@ -471,6 +486,7 @@ local FOES = { { "Grimtusk Bloodaxe", "WARRIOR", 34 }, { "Shadra Nightwhisper", 
 -- each click: the next kill of a pretend kill streak (multi-kills inside the window, as in a fight)
 function Announce.testNext()
   sim.kills, sim.streak = sim.kills + 1, sim.streak + 1
+  sim.firstBlood = sim.kills == 1
   sim.multi = (sim.lastAt and GetTime() - sim.lastAt <= (Core.S().multiWindow or 18)) and sim.multi + 1 or 1
   sim.lastAt = GetTime()
   local f = FOES[(sim.kills - 1) % #FOES + 1]
