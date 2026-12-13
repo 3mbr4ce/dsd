@@ -70,8 +70,8 @@ WoW addons can only play **.ogg** and **.mp3** files that were there when the ga
 cannot be played; popups are textures and text animated in Lua.
 
 The voice lines in `Media/Sounds` were supplied by the repository owner (converted to .ogg, with quieter
-copies for the volume setting). `killing_spree`, `dominating` and `kill` are still placeholders made for DSD
-with the espeak-ng speech synthesizer.
+copies for the volume setting). Only `kill` (a plain kill) is still a placeholder made for DSD with the
+espeak-ng speech synthesizer.
 
 **Your own voice lines**: put files named after the slots into `DSD/Media/Custom/` (`.ogg` or `.mp3`),
 tick **Use my own sound files** in the settings and **restart the game** (not just `/reload`):
