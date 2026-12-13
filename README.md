@@ -10,16 +10,16 @@ your friends' characters. No guild needed. Type **`/dsd`**.
 **Version 0.9.3.** English only. Please report what you see in game.
 
 <p align="center">
-  <img src="docs/screenshots/dashboard.png" alt="Dashboard" width="49%">
-  <img src="docs/screenshots/fights.png" alt="Fights" width="49%">
+  <img src="docs/img/dsd-02-dashboard.png" alt="Dashboard" width="49%">
+  <img src="docs/img/dsd-03-fights.png" alt="Fights" width="49%">
 </p>
 <p align="center">
-  <img src="docs/screenshots/highlights.png" alt="Highlights" width="49%">
-  <img src="docs/screenshots/friends.png" alt="Friends" width="49%">
+  <img src="docs/img/dsd-04-highlights.png" alt="Highlights" width="49%">
+  <img src="docs/img/dsd-05-friends.png" alt="Friends" width="49%">
 </p>
 <p align="center">
-  <img src="docs/screenshots/settings.png" alt="Settings" width="49%">
-  <img src="docs/screenshots/death-popup.png" alt="Death popup: You have been slain!" width="49%">
+  <img src="docs/img/dsd-06-settings.png" alt="Settings" width="49%">
+  <img src="docs/img/dsd-01-settings.png" alt="Settings (Grudge look)" width="49%">
 </p>
 
 <p align="center"><sub>Screenshots in demo mode: every name is made up.</sub></p>

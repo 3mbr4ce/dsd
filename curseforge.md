@@ -4,7 +4,7 @@
 
 **World PvP tracker for World of Warcraft: Forever.** DSD keeps count of your kills, deaths and assists out in the world, notes who was in each fight (a clean 1v1 or a **rumble**), calls out your multi-kills and kill streaks with an arena-style announcer and big kill popups, and shares all of it with your friends. No guild needed. Type **/dsd**.
 
-![Dashboard](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/screenshots/dashboard.png)
+![Dashboard](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd-02-dashboard.png)
 
 ## Features
 
@@ -13,10 +13,10 @@
 * **Resizable window**: drag the bottom-right corner, the lists and Highlights grow with it.
 * **Days and calendar**: All time by default. Step through the days or open the calendar to see who got how many kills on any day.
 * **Fights**: every kill, death and assist, yours and your friends'. Click one for the details: killing blow, zone, time, 1v1 or rumble (N vs M), and every ally and enemy around, in class colour with level and class.
-![Fights](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/screenshots/fights.png)
+![Fights](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd-03-fights.png)
 
 * **Highlights**: today's first blood, who is on a kill streak right now, the biggest rumble, today's top killers, the longest streak, the enemy your group hunts most, your nemesis and every manual change.
-![Highlights](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/screenshots/highlights.png)
+![Highlights](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd-04-highlights.png)
 
 * **Announcer**:
   * **First Blood, every day**: the first kill of the day in your friend group. Everyone hears it.
@@ -33,7 +33,7 @@
 * **Demo mode**: a small toggle that fills DSD with made-up characters, friends and fights (you included), to see how it looks populated. Your real data stays untouched.
 * A page in the game's **Options > AddOns** with About and links.
 
-![Settings](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/screenshots/settings.png)
+![Settings](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd-06-settings.png)
 
 ## Playing with friends
 
@@ -42,13 +42,13 @@ Add your friends' characters with **+ Add Friend** (or `/dsd add First Last`, or
 * Your friends need DSD too, and you need to be on each other's list. Your own characters don't need adding: they share their data automatically.
 * Addon whispers only work within your faction, and trial or Veteran accounts can't send them.
 
-![Friends](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/screenshots/friends.png)
+![Friends](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd-05-friends.png)
 
 ## How it works
 
 Forever closes the combat log to addons, so DSD uses what the game still gives: killing blows, the death recap, and the players it sees around you (nameplates, target, mouseover, group). Open world only: no battlegrounds, arenas or instances. There are no damage numbers. DSD is all about K / D / A.
 
-![Death popup](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/screenshots/death-popup.png)
+![Settings](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd-01-settings.png)
 
 ## Commands
 
