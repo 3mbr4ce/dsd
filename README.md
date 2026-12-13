@@ -7,7 +7,7 @@ deaths and assists out in the world, notes who was in each fight (a clean 1v1 or
 your multi-kills and kill streaks with a DotA-style announcer and big kill popups, and shares all of it with
 your friends' characters. No guild needed. Type **`/dsd`**.
 
-**Version 0.9: first release.** English only. Please report what you see in game.
+**Version 0.9.1.** English only. Please report what you see in game.
 
 <p align="center">
   <img src="docs/screenshots/dashboard.png" alt="Dashboard" width="49%">
@@ -29,8 +29,11 @@ your friends' characters. No guild needed. Type **`/dsd`**.
   friend's character name (First Last), or target them first and the name is filled in.
 * **Fights**: every kill, death and assist (yours and your friends'), filter by All / Mine / Friends / Rumbles.
   Click one for the detail: killing blow, enemy (class, level), zone, time, **1v1 or rumble (N vs M)**,
-  the friendly players who were fighting beside you, the enemy players around, the streak at that kill,
-  and who relayed it to you.
+  the friendly players who were fighting beside you and the enemy players around (each in class colour with
+  level and class), the streak at that kill, and who relayed it to you.
+* **Highlights**: today's first blood, who is on a kill streak right now, the biggest rumble (today and all
+  time), today's top killers, the longest kill streak and best multi-kill, the enemy your group kills most and
+  your nemesis, the enemy that kills your group most.
 * **Announcer** (your own kills):
   * Multi-kills, kills within 18 seconds of each other (adjustable): Double Kill, Triple Kill, Ultra Kill,
     Rampage (5 and every further rapid kill).
@@ -48,9 +51,11 @@ your friends' characters. No guild needed. Type **`/dsd`**.
   a row): ten in a male announcer voice ("You have been slain!", "You have been deleted!", ...) and twelve in a
   female voice teasing you ("Aww, did you just die? Cute.", "Oh honey. No.", ...). Settings: Off, Male, Female or Mixed.
 * **Kill popups** in three styles: **Fire** (burning glow, flames, light rays, a slash and sparks, the title
-  punches in; Grudgekeeper-like), **Modern** and **Blizzard**. Size and position adjustable.
+  punches in; Grudgekeeper-like), **Modern** and **Blizzard**. Size, position and how long a popup stays on
+  screen (1.5 to 10 seconds) are adjustable.
 * **Friends' kills and deaths** pop up small and live, with a notification voice on your side:
-  **"An enemy has been slain"** when a friend gets a kill, **"An ally has been slain"** when a friend dies
+  **"An enemy has been slain"** when a friend gets a kill (the popup shows who it was and their current kill
+  streak, like "Kill streak: 4 (DOMINATING!)"), **"An ally has been slain"** when a friend dies
   to an enemy player (toggle in the settings).
 * **Three looks** for the window: **Modern** (the DWD / AWA dark slate), **Blizzard** (dialog border, red
   buttons, gold text) and **Grudge** (blood red, bronze, parchment).
@@ -80,6 +85,8 @@ XP, item level and honorable kills go along every few minutes.
 * Addon whispers only work **within your faction**, and trial / Veteran accounts cannot send them.
 * Both sides need each other on their DSD friend list.
 * "No player named ... is currently playing." from whispering an offline friend is hidden.
+* Fight records carry each player's class and level ("Name/8/34"). A friend still on 0.9 sees those
+  suffixes in the names until they update.
 
 ## Sounds
 **Voice lines or WoW sounds**: Settings > Audio switches between the voice lines (default) and **WoW sounds**,
@@ -153,7 +160,7 @@ The volume setting picks pre-made quieter copies (`Media/Sounds/v75`, `v50`, `v2
 your own files play at full level on the chosen channel, so use the game's volume slider for that channel.
 
 ## Installation
-1. Download **DSD-0.9.zip** from [Releases](https://github.com/3mbr4ce/dsd/releases) and put the **`DSD`** folder into `<WoW Forever>/_forever_/Interface/AddOns/`
+1. Download **DSD-0.9.1.zip** from [Releases](https://github.com/3mbr4ce/dsd/releases) and put the **`DSD`** folder into `<WoW Forever>/_forever_/Interface/AddOns/`
    (the folder must contain `DSD.toc` directly).
 2. Start the game, then type `/dsd`.
 
@@ -163,7 +170,7 @@ your own files play at full level on the chosen channel, so use the game's volum
 | `/dsd` | open or close the dashboard |
 | `/dsd add First Last` | add a friend (no name: your target) |
 | `/dsd remove First Last` | remove a friend |
-| `/dsd fights`, `/dsd friends`, `/dsd settings` | open that tab |
+| `/dsd fights`, `/dsd highlights`, `/dsd friends`, `/dsd settings` | open that tab |
 | `/dsd about` | DSD's page in the game's Options > AddOns |
 | `/dsd sync` | ask every friend for what you missed |
 | `/dsd test` | the next kill of a pretend streak (try it a few times quickly) |

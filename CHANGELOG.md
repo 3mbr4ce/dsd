@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.1 (2026-12-13)
+* Fight details: allies and enemies around are listed one per line in class colour, with level and class.
+  Fights record and share each player's class and level.
+* Setting: popup duration (1.5 to 10 s, default 2.5 s).
+* Friends' kill popups read "An enemy has been slain!" with who made the kill and their current kill streak.
+* New **Highlights** tab: first blood today, current kill streaks, biggest rumble (today and all time), top
+  killers today, longest streak and best multi-kill, most hunted enemy, nemesis. `/dsd highlights`.
+
 ## 0.9 (2026-12-13)
 First release.
 * DSD page in the game's Options > AddOns: open DSD's settings or dashboard, About, links.

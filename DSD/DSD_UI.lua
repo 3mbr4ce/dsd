@@ -131,9 +131,10 @@ function UI.create()
   ui.tabs = UI.tabBar(f, {
     { key = "Dashboard", value = "dashboard" },
     { key = "Fights", value = "fights" },
+    { key = "Highlights", value = "highlights" },
     { key = "Friends", value = "friends" },
     { key = "Settings", value = "settings" },
-  }, 120, 24, function(v) UI.selectTab(v) end)
+  }, 110, 24, function(v) UI.selectTab(v) end)
   ui.tabs:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 8, -8)
 
   ui.content = Style.panel("Frame", nil, f, "well")
@@ -141,6 +142,7 @@ function UI.create()
 
   UI.buildDashboard()
   UI.buildFights()
+  UI.buildHighlights()
   UI.buildFriends()
   UI.buildSettings()
   UI.buildAddFriend()
@@ -539,10 +541,19 @@ function UI.buildFights()
   d.body:SetJustifyV("TOP")
   if d.body.SetSpacing then d.body:SetSpacing(3) end
 
-  local function names(t, skipFirst)
+  -- one line per player: name in class colour, then level and class ("Lv 34 Warrior")
+  local function roster(t, info, fallback)
     local out = {}
-    for i, n in ipairs(t or {}) do if not (skipFirst and i == 1) then out[#out + 1] = n end end
-    return #out > 0 and table.concat(out, ", ") or "none seen"
+    for _, n in ipairs(t or {}) do
+      local x = info and info[n] or {}
+      local extra = {}
+      if x.l and x.l > 0 then extra[#extra + 1] = "Lv " .. x.l end
+      if x.c then extra[#extra + 1] = className(x.c) end
+      out[#out + 1] = "  " .. Announce.classColored(n, x.c)
+        .. (#extra > 0 and ("  |cff94a3b8" .. table.concat(extra, " ") .. "|r") or "")
+    end
+    if #out == 0 then return fallback or "  none seen" end
+    return table.concat(out, "\n")
   end
 
   local function detail(r)
@@ -577,10 +588,12 @@ function UI.buildFights()
     end
     lines[#lines + 1] = ""
     lines[#lines + 1] = "|cff34d399On " .. r.who .. "'s side (fighting):|r"
-    lines[#lines + 1] = r.who .. (#allies > 0 and (", " .. names(allies)) or "")
+    lines[#lines + 1] = "  " .. r.who .. (#allies > 0 and ("\n" .. roster(allies, r.info)) or "")
     lines[#lines + 1] = ""
-    lines[#lines + 1] = "|cfff87171Enemies around:|r"
-    lines[#lines + 1] = #enemies > 0 and names(enemies) or (r.foe or "?")
+    lines[#lines + 1] = string.format("|cfff87171Enemies around (%d):|r", math.max(#enemies, 1))
+    local info = r.info or {}
+    if r.foe and not info[r.foe] and (r.fc or r.fl) then info[r.foe] = { c = r.fc, l = r.fl } end
+    lines[#lines + 1] = roster(#enemies > 0 and enemies or { r.foe or "?" }, info)
     if r.via then
       lines[#lines + 1] = ""
       lines[#lines + 1] = "|cff64748bReceived from " .. r.via .. " (relayed)|r"
@@ -603,6 +616,97 @@ function UI.buildFights()
     end)
     lst:SetData(data, true)
     detail(selected)
+  end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Highlights: the day's first blood, who is on a streak right now, the biggest rumbles and other records
+----------------------------------------------------------------------------------------------------
+
+function UI.buildHighlights()
+  local page = newPage("highlights")
+  local p = page.frame
+
+  local function box(title, color, x, y, w, hgt)
+    local b = Style.panel("Frame", nil, p, "card")
+    b:SetSize(w, hgt)
+    b:SetPoint("TOPLEFT", p, "TOPLEFT", x, y)
+    b.cap = UI.label(b, title, 9.5, color)
+    b.cap:SetPoint("TOPLEFT", b, "TOPLEFT", 10, -8)
+    b.body = Style.text(b, 11, "textPri")
+    b.body:SetPoint("TOPLEFT", b.cap, "BOTTOMLEFT", 0, -6)
+    b.body:SetPoint("RIGHT", b, "RIGHT", -10, 0)
+    b.body:SetJustifyH("LEFT")
+    b.body:SetJustifyV("TOP")
+    if b.body.SetSpacing then b.body:SetSpacing(2) end
+    return b
+  end
+
+  local W, GAP, H = 362, 8, 104
+  local fb = box("FIRST BLOOD TODAY", "redText", 0, 0, W * 2 + GAP, 62)
+  local boxes = {
+    streaks = box("ON A KILL STREAK NOW", "amberText", 0, -70, W, H),
+    rumble = box("BIGGEST RUMBLE", "amberText", W + GAP, -70, W, H),
+    killers = box("TOP KILLERS TODAY", "emeraldTxt", 0, -70 - (H + GAP), W, H),
+    longest = box("LONGEST KILL STREAK", "amberText", W + GAP, -70 - (H + GAP), W, H),
+    hunted = box("MOST HUNTED ENEMY", "emeraldTxt", 0, -70 - 2 * (H + GAP), W, H),
+    nemesis = box("NEMESIS (KILLED US MOST)", "redText", W + GAP, -70 - 2 * (H + GAP), W, H),
+  }
+
+  local function who(name)
+    return Announce.classColored(name, (DSDDB.chars[name] or {}).class)
+  end
+  local function muted(t) return "|cff94a3b8" .. t .. "|r" end
+  local function top(list, fmt, n)
+    local out = {}
+    for i = 1, math.min(n or 4, #list) do out[#out + 1] = fmt(i, list[i]) end
+    return out
+  end
+  local function rumbleLine(label, c)
+    if not c then return label .. muted("none yet") end
+    local r = c.r
+    local verb = r.kind == "K" and (" killed " .. Announce.classColored(r.foe or "?", r.fc)) or (" died to " ..
+      Announce.classColored(r.foe or "?", r.fc))
+    return label .. string.format("|cfffcd34d%d players|r (%d vs %d)  ", c.n, 1 + #(r.allies or {}),
+      math.max(#(r.enemies or {}), 1)) .. "\n   " .. who(r.who) .. verb .. muted("  " .. (r.z or "") .. ", " .. UI.ago(r.t))
+  end
+  local function streakLine(label, c)
+    if not c then return label .. muted("none yet") end
+    return label .. "|cfffcd34d" .. c.n .. "|r by " .. who(c.r.who) .. muted("  " .. UI.ago(c.r.t))
+  end
+
+  page.refresh = function()
+    local h = Core.highlights()
+    if h.firstBlood then
+      local r = h.firstBlood
+      fb.body:SetText(who(r.who) .. " drew first blood on " .. Announce.foeText(r)
+        .. muted("  ·  " .. date("%H:%M", r.t) .. (r.z and ("  ·  " .. r.z) or "")))
+    else
+      fb.body:SetText(muted("No kill today yet. The first kill in your friend group today is first blood."))
+    end
+
+    local lines = top(h.streaks, function(i, x)
+      local call = Announce.streakText({ st = x.n, mk = 1 }):match("%((.-)%)")
+      return i .. ". " .. who(x.who) .. "  |cfffcd34d" .. x.n .. "|r" .. (call and muted("  " .. call) or "")
+    end)
+    boxes.streaks.body:SetText(#lines > 0 and table.concat(lines, "\n") or muted("Nobody is on a streak right now."))
+
+    boxes.rumble.body:SetText(rumbleLine("Today: ", h.rumbleToday) .. "\n" .. rumbleLine("All time: ", h.rumbleAll))
+
+    lines = top(h.killers, function(i, x) return i .. ". " .. who(x.who) .. "  |cff34d399" .. x.n .. "|r kills" end)
+    boxes.killers.body:SetText(#lines > 0 and table.concat(lines, "\n") or muted("No kills today yet."))
+
+    boxes.longest.body:SetText(streakLine("Today: ", h.streakToday) .. "\n" .. streakLine("All time: ", h.streakAll)
+      .. "\n" .. (h.multiAll and ("Best multi-kill: |cfffcd34d" .. h.multiAll.n .. "|r by " .. who(h.multiAll.r.who))
+      or muted("Best multi-kill: none yet")))
+
+    lines = top(h.hunted, function(i, x)
+      return i .. ". " .. Announce.classColored(x.name, x.c) .. "  " .. muted("killed " .. x.n .. "x") end)
+    boxes.hunted.body:SetText(#lines > 0 and table.concat(lines, "\n") or muted("No kills yet."))
+
+    lines = top(h.nemesis, function(i, x)
+      return i .. ". " .. Announce.classColored(x.name, x.c) .. "  " .. muted("killed us " .. x.n .. "x") end)
+    boxes.nemesis.body:SetText(#lines > 0 and table.concat(lines, "\n") or muted("Nobody has killed us. Yet."))
   end
 end
 
@@ -802,8 +906,11 @@ function UI.buildSettings()
   widgets.pscale = UI.slider(col1, 340, "Popup size", 50, 150, 10, function(v) return v .. "%" end,
     function(v) s().popupScale = v Announce.place() end)
   widgets.pscale:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -170)
+  widgets.pdur = UI.slider(col1, 340, "Popup duration (how long a popup stays on screen)", 15, 100, 5,
+    function(v) return string.format("%.1f s", v / 10) end, function(v) s().popupDuration = v / 10 end)
+  widgets.pdur:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -214)
   local testKill = UI.button(col1, 110, 22, "Test next kill", "amber")
-  testKill:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -214)
+  testKill:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -258)
   testKill:SetTooltip("Each click is the next kill of a pretend streak: first blood, double kill, ... Click fast for multi-kills.")
   testKill:SetScript("OnClick", function() Announce.testNext() end)
   local testReset = UI.button(col1, 70, 22, "Restart", "slate")
@@ -820,12 +927,12 @@ function UI.buildSettings()
   end)
 
   -- FIGHTS
-  section(col1, "MULTI-KILLS", -252)
+  section(col1, "MULTI-KILLS", -294)
   widgets.window = UI.slider(col1, 340, "Multi-kill window (seconds between kills)", 8, 30, 1,
     function(v) return v .. " s" end, function(v) s().multiWindow = v end)
-  widgets.window:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -268)
+  widgets.window:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -310)
   local note = Style.text(col1, 10, "textMuted")
-  note:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -312)
+  note:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -354)
   note:SetWidth(340)
   note:SetJustifyH("LEFT")
   note:SetText("First blood: the first kill of the day in your friend group. Streaks: kills without dying, 3 to 10 in "
@@ -911,6 +1018,7 @@ function UI.buildSettings()
     widgets.popups:SetChecked(st.popups)
     widgets.pstyle:Select(st.popupStyle)
     widgets.pscale:SetValueQuiet(st.popupScale or 100)
+    widgets.pdur:SetValueQuiet(math.floor((st.popupDuration or 2.5) * 10 + 0.5))
     widgets.window:SetValueQuiet(st.multiWindow or 18)
     widgets.sound:SetChecked(st.sound)
     widgets.voiceMode:Select(st.voiceMode or "voices")

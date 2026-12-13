@@ -11,7 +11,7 @@ local function help()
   UI.say("DSD " .. DSD.VERSION .. " — " .. DSD.TAGLINE)
   UI.say("/dsd  open or close the dashboard")
   UI.say("/dsd add First Last  add a friend's character   ·   /dsd remove First Last")
-  UI.say("/dsd friends  ·  /dsd fights  ·  /dsd settings  ·  /dsd sync")
+  UI.say("/dsd friends  ·  /dsd fights  ·  /dsd highlights  ·  /dsd settings  ·  /dsd sync")
   UI.say("/dsd about  DSD's page in the game's Options > AddOns")
   UI.say("/dsd test  next pretend kill (announcer)   ·   /dsd sounds  play every voice line")
 end
@@ -29,7 +29,8 @@ SlashCmdList.DSD = function(msg)
   elseif cmd == "remove" or cmd == "del" then
     if Core.friend(rest) then Core.removeFriend(rest) UI.say(rest .. " removed.") UI.refresh()
     else UI.say("No friend named " .. rest .. ".") end
-  elseif cmd == "friends" or cmd == "fights" or cmd == "settings" or cmd == "dashboard" then
+  elseif cmd == "friends" or cmd == "fights" or cmd == "settings" or cmd == "dashboard"
+      or cmd == "highlights" then
     UI.show(true) UI.selectTab(cmd)
   elseif cmd == "sync" then
     DSD.Sync.forceAll() UI.say("Asking your friends for their kills and stats.")

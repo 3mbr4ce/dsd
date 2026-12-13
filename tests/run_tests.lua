@@ -73,6 +73,12 @@ check("first blood announced", table.concat(A.played, " "):find("first_blood", 1
 check("B got A's kill live", B.DSDDB.records["Ember Brace-1"] ~= nil)
 check("B popup shown for friend kill", B.DSDPopup ~= nil)
 check("B heard first blood for A's first kill of the day", table.concat(B.played, " "):find("first_blood", 1, true))
+check("enemy level and class kept", r.info and r.info["Vel Ash"] and r.info["Vel Ash"].c == "MAGE" and r.info["Vel Ash"].l == 33)
+check("ally level and class kept", r.info["Sir Helps"] and r.info["Sir Helps"].c == "WARRIOR")
+local rb = B.DSDDB.records["Ember Brace-1"]
+check("enemy level and class synced", rb and rb.info and rb.info["Vel Ash"] and rb.info["Vel Ash"].c == "MAGE"
+  and rb.info["Vel Ash"].l == 33 and rb.enemies[1] == "Grim Tusk")
+check("synced names stay plain", rb and rb.allies[1] == "Sir Helps")
 check("B saw who drew first blood", B.DSDDB.fbSeen and B.DSDDB.fbSeen[a.Core.today()] == "Ember Brace-1")
 
 -- multi-kill and streak: kills 2..12 quickly
@@ -107,6 +113,14 @@ for k = 2, 12 do
   end
 end
 check("best streak", A.DSDDB.best["Ember Brace"] == 12)
+check("current streak shown", a.Core.currentStreaks()["Ember Brace"] == 12 and b.Core.currentStreaks()["Ember Brace"] == 12)
+check("streak text", b.Announce.streakText({ st = 4, mk = 1 }) == "Kill streak: 4  (DOMINATING!)", b.Announce.streakText({ st = 4, mk = 1 }))
+local hl = a.Core.highlights()
+check("highlights: first blood today", hl.firstBlood and hl.firstBlood.id == "Ember Brace-1")
+check("highlights: streak list", hl.streaks[1] and hl.streaks[1].who == "Ember Brace" and hl.streaks[1].n == 12)
+check("highlights: biggest rumble", hl.rumbleAll and hl.rumbleAll.n >= 4, hl.rumbleAll and hl.rumbleAll.n)
+check("highlights: longest streak", hl.streakAll and hl.streakAll.n == 12)
+check("highlights: top killer", hl.killers[1] and hl.killers[1].who == "Ember Brace" and hl.killers[1].n == 12)
 check("B heard an enemy has been slain for later kills", table.concat(B.played, " "):find("an_enemy_has_been_slain", 1, true))
 
 -- multi-kill window: a kill after 20 s is not a double kill
@@ -254,7 +268,7 @@ check("tie: both agree on one first blood", fa and fb3 and fa.id == fb3.id, (fa 
 for _, skin in ipairs({ "modern", "classic", "grudge" }) do
   A.DSDDB.settings.skin = skin
   a.UI.applySettings()
-  for _, tab in ipairs({ "dashboard", "fights", "friends", "settings" }) do a.UI.selectTab(tab) end
+  for _, tab in ipairs({ "dashboard", "fights", "highlights", "friends", "settings" }) do a.UI.selectTab(tab) end
 end
 check("look switch", a.Style.skin == "grudge")
 for _, style in ipairs({ "fire", "modern", "classic" }) do
@@ -265,6 +279,17 @@ end
 a.Announce.testAll()
 for _ = 1, 400 do A.DSDPopup:GetScript("OnUpdate")(A.DSDPopup, 0.1) end
 a.Announce.unlock() a.Announce.lock()
+-- popup duration setting: a 6 s popup is still up after 5 s, a 2 s one is gone
+A.DSDDB.settings.popupDuration = 6
+a.Announce.testReset() a.Announce.testNext()
+for _ = 1, 50 do A.DSDPopup:GetScript("OnUpdate")(A.DSDPopup, 0.1) end
+check("6 s popup still visible after 5 s", A.DSDPopup:IsShown())
+for _ = 1, 20 do A.DSDPopup:GetScript("OnUpdate")(A.DSDPopup, 0.1) end
+A.DSDDB.settings.popupDuration = 2
+a.Announce.testReset() a.Announce.testNext()
+for _ = 1, 25 do A.DSDPopup:GetScript("OnUpdate")(A.DSDPopup, 0.1) end
+check("2 s popup gone after 2.5 s", not A.DSDPopup:IsShown())
+A.DSDDB.settings.popupDuration = 2.5
 check("popups ran", true)
 
 -- volume levels

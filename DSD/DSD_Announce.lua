@@ -170,7 +170,13 @@ end
 local pop
 local queue = {}
 local current, age = nil, 0
-local DURATION, NEXT_AT = 2.5, 1.5       -- a queued popup cuts in after NEXT_AT
+local DURATION, NEXT_AT = 2.5, 1.5       -- a queued popup cuts in after NEXT_AT; both follow the duration setting
+
+local function timing()
+  local d = tonumber(Core.S().popupDuration) or 2.5
+  if d < 1 then d = 1 elseif d > 15 then d = 15 end
+  DURATION, NEXT_AT = d, math.min(d * 0.6, 1.5 + (d - 2.5) * 0.25)
+end
 local SPARKS = 16
 
 local function setFont(fs, path, size, flags)
@@ -373,6 +379,7 @@ function Announce.update(elapsed)
     return
   end
   age = age + elapsed
+  timing()
   if #queue > 0 and age >= NEXT_AT then begin(table.remove(queue, 1)) return end
   if age >= DURATION then finish() return end
 
@@ -552,6 +559,18 @@ function Announce.death(rec)
     count = (quote and streak) and (quote .. "  ·  " .. streak) or quote or streak })
 end
 
+-- "Kill streak: 4 (Dominating!)" / "Double Kill! · kill streak 2" from a kill record's streak and multi-kill
+function Announce.streakText(r)
+  local st, mk = r.st or 1, r.mk or 1
+  local slots = Core.callouts({ streak = st, multi = mk })
+  local calls = {}
+  for _, slot in ipairs(slots) do
+    local meta = SLOTS[slot]
+    if meta and slot ~= "kill" and slot ~= "first_blood" then calls[#calls + 1] = meta.title end
+  end
+  return string.format("Kill streak: %d", st) .. (#calls > 0 and ("  (" .. table.concat(calls, ", ") .. ")") or "")
+end
+
 -- a friend's kill or death, live from sync: "An enemy has been slain" / "An ally has been slain".
 -- The day's first kill in the friend group is First Blood for everyone, with its sound, whoever made it. Each
 -- addon calls it once a day: if two friends kill within the same moment, the one whose record arrives first is
@@ -581,9 +600,11 @@ function Announce.friendEvent(r)
     -- the title shows their streak call when they have one, the voice is the ally notification
     local slots = Core.callouts({ streak = r.st or 1, multi = r.mk or 1 })
     local meta = SLOTS[slots[#slots]] or SLOTS.kill
-    local title = (meta == SLOTS.kill) and (r.who .. " got a kill") or (r.who .. ": " .. meta.title)
-    enqueue({ title = title, tier = meta.tier, voice = voice, silent = silent, small = true, noFx = true,
-      sub = "killed " .. Announce.foeText(r) .. (r.z and (" in " .. r.z) or ""), count = rumbleText(r) })
+    enqueue({ title = "An enemy has been slain!", tier = meta.tier,
+      voice = voice, silent = silent, small = true, noFx = true,
+      sub = Announce.classColored(r.who, (DSDDB.chars[r.who] or {}).class) .. " killed " .. Announce.foeText(r)
+        .. (r.z and (" in " .. r.z) or ""),
+      count = Announce.streakText(r) .. (rumbleText(r) and ("  ·  " .. rumbleText(r)) or "") })
   else
     enqueue({ title = r.who .. " was slain", tier = "death", voice = voice, silent = silent, small = true, noFx = true,
       sub = "by " .. Announce.foeText(r) .. (r.z and (" in " .. r.z) or "") })

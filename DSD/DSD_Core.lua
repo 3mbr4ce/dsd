@@ -15,7 +15,7 @@ local ADDON, DSD = ...
 local Core = {}
 DSD.Core = Core
 
-DSD.VERSION = "0.9"
+DSD.VERSION = "0.9.1"
 DSD.TAGLINE = "Deal Some Death"
 
 ----------------------------------------------------------------------------------------------------
@@ -94,6 +94,7 @@ Core.DEFAULTS = {
   popupStyle = "fire",      -- fire (Grudgekeeper-like) | modern | classic
   popups = true,
   popupScale = 100,
+  popupDuration = 2.5,   -- seconds a popup stays on screen
   sound = true,
   voiceMode = "voices",     -- voices (the voice lines) | wow (the game's own sounds, no voice lines)
   volume = 100,             -- 0 / 25 / 50 / 75 / 100
@@ -269,6 +270,70 @@ function Core.ratio(s)
   return (s.k + s.a) / math.max(1, s.d)
 end
 
+-- each character's kill streak as their records today show it: kills since their last death (yours live)
+function Core.currentStreaks()
+  local today, out, last = Core.today(), {}, {}
+  local recs = {}
+  for _, r in pairs(DSDDB.records) do
+    if r.t and Core.dayKey(r.t) == today and (r.kind == "K" or r.kind == "D") then recs[#recs + 1] = r end
+  end
+  table.sort(recs, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.id < b.id end)
+  for _, r in ipairs(recs) do
+    if r.kind == "K" then out[r.who] = r.st or ((out[r.who] or 0) + 1) else out[r.who] = 0 end
+  end
+  out[Core.me()] = Core.run.streak or 0
+  return out
+end
+
+-- the Highlights tab: first blood today, live streaks, biggest rumbles, top killers, longest streaks,
+-- the enemy the group hunts most and the one that kills the group most
+local function bigger(a, b)
+  if not b then return true end
+  if a.n ~= b.n then return a.n > b.n end
+  return (a.r.t or 0) > (b.r.t or 0)
+end
+
+function Core.highlights()
+  local today = Core.today()
+  local h = { firstBlood = Core.firstBlood(today), streaks = {}, killers = {}, hunted = {}, nemesis = {} }
+  for who, n in pairs(Core.currentStreaks()) do
+    if n > 0 then h.streaks[#h.streaks + 1] = { who = who, n = n } end
+  end
+  local kills, hunted, nemesis = {}, {}, {}
+  for _, r in pairs(DSDDB.records) do
+    local isToday = r.t and Core.dayKey(r.t) == today
+    local size = 1 + #(r.allies or {}) + math.max(#(r.enemies or {}), 1)
+    if r.rumble and r.kind ~= "A" then
+      local c = { n = size, r = r }
+      if bigger(c, h.rumbleAll) then h.rumbleAll = c end
+      if isToday and bigger(c, h.rumbleToday) then h.rumbleToday = c end
+    end
+    if r.kind == "K" then
+      local c = { n = r.st or 1, r = r }
+      if bigger(c, h.streakAll) then h.streakAll = c end
+      if isToday and bigger(c, h.streakToday) then h.streakToday = c end
+      if (r.mk or 1) >= 2 then
+        local m = { n = r.mk, r = r }
+        if bigger(m, h.multiAll) then h.multiAll = m end
+      end
+      if isToday then kills[r.who] = (kills[r.who] or 0) + 1 end
+      if r.foe then
+        hunted[r.foe] = hunted[r.foe] or { name = r.foe, c = r.fc, n = 0 }
+        hunted[r.foe].n = hunted[r.foe].n + 1
+      end
+    elseif r.kind == "D" and r.foe then
+      nemesis[r.foe] = nemesis[r.foe] or { name = r.foe, c = r.fc, n = 0 }
+      nemesis[r.foe].n = nemesis[r.foe].n + 1
+    end
+  end
+  for who, n in pairs(kills) do h.killers[#h.killers + 1] = { who = who, n = n } end
+  for _, x in pairs(hunted) do h.hunted[#h.hunted + 1] = x end
+  for _, x in pairs(nemesis) do h.nemesis[#h.nemesis + 1] = x end
+  local function byN(a, b) if a.n ~= b.n then return a.n > b.n end return (a.who or a.name) < (b.who or b.name) end
+  table.sort(h.streaks, byN) table.sort(h.killers, byN) table.sort(h.hunted, byN) table.sort(h.nemesis, byN)
+  return h
+end
+
 -- every record, newest first; filter(rec) -> bool
 function Core.records(filter)
   local out = {}
@@ -393,20 +458,24 @@ function Core.snapshot(victim)
   local now = GetTime()
   local since = now - SEEN_FOR
   if fight.active and fight.start < since then since = fight.start end
-  local allies, enemies = {}, {}
+  local allies, enemies, info = {}, {}, {}
   local me = Core.me()
   for name, s in pairs(seen) do
     if s.t >= since and name ~= me then
+      local add = false
       if s.enemy then
         if name ~= victim then enemies[#enemies + 1] = name end
+        add = true
       elseif s.combat and s.combat >= since then
         allies[#allies + 1] = name
+        add = true
       end
+      if add and (s.class or s.level) then info[name] = { c = s.class, l = s.level } end
     end
   end
   table.sort(allies) table.sort(enemies)
   if victim then table.insert(enemies, 1, victim) end
-  return allies, enemies
+  return allies, enemies, info
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -494,11 +563,12 @@ function Core.newRecord(kind, foe, extra)
   if n <= held then n = held + 1 end
   DSDDB.seq[me] = n
   local z, sub = zone()
-  local allies, enemies = Core.snapshot(foe and foe.name)
+  local allies, enemies, info = Core.snapshot(foe and foe.name)
+  if foe and foe.name then info[foe.name] = { c = foe.class, l = foe.level } end
   local rec = {
     id = me .. "-" .. n, who = me, kind = kind, t = time(), z = z, sub = sub,
     foe = foe and foe.name, fc = foe and foe.class, fl = foe and foe.level, fr = foe and foe.race,
-    allies = allies, enemies = enemies,
+    allies = allies, enemies = enemies, info = info,   -- info[name] = { c = class file, l = level }
   }
   -- a rumble: more than you and them - an ally fighting beside you, or more than one enemy around
   rec.rumble = (#allies > 0 or #enemies > 1) or nil

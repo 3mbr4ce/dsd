@@ -109,10 +109,18 @@ function Sync.hello(name, reply)
   Sync.send(helloMsg(reply), f.name)
 end
 
-local function list(t, room)
+-- class files by number, so a name can carry its class and level in a few bytes: "Name/4/34"
+local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGHT", "SHAMAN", "MAGE", "WARLOCK",
+  "MONK", "DRUID", "DEMONHUNTER", "EVOKER" }
+local CLASS_NUM = {}
+for i, c in ipairs(CLASSES) do CLASS_NUM[c] = i end
+
+local function list(t, room, info)
   local out, used = {}, 0
   for _, n in ipairs(t or {}) do
     local s = clean(n, 30)
+    local x = info and info[n]
+    if x then s = s .. "/" .. (CLASS_NUM[x.c or ""] or "") .. "/" .. (x.l or "") end
     if used + #s + 1 > room then break end
     out[#out + 1] = s
     used = used + #s + 1
@@ -124,8 +132,8 @@ function Sync.recordMsg(r)
   local head = table.concat({ "R", r.id, r.kind, r.t or 0, clean(r.foe, 30), r.fc or "", r.fl or "", r.fr or "",
     clean(r.z, 30), r.rumble and "1" or "", r.st or "", r.mk or "", clean(r.by, 30) }, "~")
   local room = 245 - #head
-  local allies = list(r.allies, math.floor(room / 2))
-  local enemies = list(r.enemies, room - #allies - 2)
+  local allies = list(r.allies, math.floor(room / 2), r.info)
+  local enemies = list(r.enemies, room - #allies - 2, r.info)
   return head .. "~" .. allies .. "~" .. enemies
 end
 
@@ -133,18 +141,29 @@ local function parseRecord(p, sender)
   local id = p[2]
   local who, n = Core.splitId(id)
   if not who or not n or not ({ K = 1, D = 1, A = 1 })[p[3]] then return nil end
+  local info = {}
   local function split(s)
     local t = {}
-    for x in tostring(s or ""):gmatch("[^,]+") do t[#t + 1] = x end
+    for x in tostring(s or ""):gmatch("[^,]+") do
+      local name, c, l = x:match("^(.-)/(%d*)/(%d*)$")
+      if name and name ~= "" then
+        t[#t + 1] = name
+        info[name] = { c = CLASSES[tonumber(c) or 0], l = tonumber(l) }
+      else
+        t[#t + 1] = x
+      end
+    end
     return t
   end
-  return {
+  local rec = {
     id = id, who = who, kind = p[3], t = tonumber(p[4]), foe = p[5] ~= "" and p[5] or nil,
     fc = p[6] ~= "" and p[6] or nil, fl = tonumber(p[7]), fr = p[8] ~= "" and p[8] or nil,
     z = p[9] ~= "" and p[9] or nil, rumble = p[10] == "1" or nil, st = tonumber(p[11]), mk = tonumber(p[12]),
     by = p[13] ~= "" and p[13] or nil, allies = split(p[14]), enemies = split(p[15]),
     via = sender ~= who and sender or nil,
   }
+  rec.info = info
+  return rec
 end
 
 -- my holdings as S messages
