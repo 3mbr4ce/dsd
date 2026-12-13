@@ -11,12 +11,18 @@ your friends' characters. No guild needed. Type **`/dsd`**.
 
 <p align="center">
   <img src="docs/screenshots/dashboard.png" alt="Dashboard" width="49%">
-  <img src="docs/screenshots/settings.png" alt="Settings" width="49%">
+  <img src="docs/screenshots/fights.png" alt="Fights" width="49%">
 </p>
 <p align="center">
-  <img src="docs/screenshots/fights.png" alt="Fights" width="49%">
+  <img src="docs/screenshots/highlights.png" alt="Highlights" width="49%">
+  <img src="docs/screenshots/friends.png" alt="Friends" width="49%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="Settings" width="49%">
   <img src="docs/screenshots/death-popup.png" alt="Death popup: You have been slain!" width="49%">
 </p>
+
+<p align="center"><sub>Screenshots in demo mode: every name is made up.</sub></p>
 
 ## Features
 * **Dashboard**: your K / D / A, KDA, current and best kill streak, rumbles, and a table of every character:

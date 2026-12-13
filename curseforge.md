@@ -13,7 +13,11 @@
 * **Resizable window**: drag the bottom-right corner, the lists and Highlights grow with it.
 * **Days and calendar**: All time by default. Step through the days or open the calendar to see who got how many kills on any day.
 * **Fights**: every kill, death and assist, yours and your friends'. Click one for the details: killing blow, zone, time, 1v1 or rumble (N vs M), and every ally and enemy around, in class colour with level and class.
+![Fights](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/screenshots/fights.png)
+
 * **Highlights**: today's first blood, who is on a kill streak right now, the biggest rumble, today's top killers, the longest streak, the enemy your group hunts most, your nemesis and every manual change.
+![Highlights](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/screenshots/highlights.png)
+
 * **Announcer**:
   * **First Blood, every day**: the first kill of the day in your friend group. Everyone hears it.
   * **Multi-kills** (kills within 18 seconds, adjustable): Double Kill, Triple Kill, Ultra Kill, Rampage.
@@ -29,7 +33,7 @@
 * **Demo mode**: a small toggle that fills DSD with made-up characters, friends and fights (you included), to see how it looks populated. Your real data stays untouched.
 * A page in the game's **Options > AddOns** with About and links.
 
-![Fights](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/screenshots/fights.png)
+![Settings](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/screenshots/settings.png)
 
 ## Playing with friends
 
@@ -37,6 +41,8 @@ Add your friends' characters with **+ Add Friend** (or `/dsd add First Last`, or
 
 * Your friends need DSD too, and you need to be on each other's list. Your own characters don't need adding: they share their data automatically.
 * Addon whispers only work within your faction, and trial or Veteran accounts can't send them.
+
+![Friends](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/screenshots/friends.png)
 
 ## How it works
 
