@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9 (2026-12-13)
+First release.
+* Plain-kill lines: "Well played. Not by them, though.", "GG. Easy game!", "Outstanding! Do it again!" (kill_01, 02, 06).
+* Every voice slot (47) checked: each has its recording and its three quieter copies.
+
 ## 0.0.2 (2026-12-13)
 * Your own recordings for the plain-kill lines (kill_01..10).
 * Audio setting: Voice lines or WoW sounds (the game's own sounds, no voice lines).

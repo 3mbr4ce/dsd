@@ -1,6 +1,6 @@
 -- DSD: Deal Some Death - widgets (label, button, checkbox, slider, tab bar, virtual list)
 -- Taken from DWD (DWD_UI.lua, same author) so DSD looks and behaves like DWD and AWA.
--- DSD 0.0.1 is English only: L returns the key, and UI.lt just sets the text (kept for a later deDE).
+-- DSD is English only for now: L returns the key, and UI.lt just sets the text (kept for a later deDE).
 local _, DSD = ...
 
 DSD.L = DSD.L or setmetatable({}, { __index = function(_, k) return k end })

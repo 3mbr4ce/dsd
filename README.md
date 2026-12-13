@@ -7,7 +7,7 @@ deaths and assists out in the world, notes who was in each fight (a clean 1v1 or
 your multi-kills and kill streaks with a DotA-style announcer and big kill popups, and shares all of it with
 your friends' characters. No guild needed. Type **`/dsd`**.
 
-**Version 0.0.2: prototype.** English only. Expect rough edges; please report what you see in game.
+**Version 0.9: first release.** English only. Please report what you see in game.
 
 ## Features
 * **Dashboard**: your K / D / A, KDA, current and best kill streak, rumbles, and a table of every character:
@@ -32,8 +32,8 @@ your friends' characters. No guild needed. Type **`/dsd`**.
     plays the first blood sound with a popup naming who killed which enemy player. If two friends kill in the
     same moment, each may hear their own first blood called; the stats then show the real first one by the
     kill times (a tie goes to the name first in the alphabet), the same for everyone.
-  * A plain kill (no bigger call): one of ten sarcastic pep lines at random, like "Well played! For you,
-    anyway." or "Sit down!".
+  * A plain kill (no bigger call): one of ten sarcastic pep lines at random, like "Well played. Not by them,
+    though." or "Sit down!".
   * A multi-kill and a streak on the same kill play one after the other, multi-kill first.
 * **Death calls**: when you die to an enemy player in the world, a random line plays (never the same twice in
   a row): ten in a male announcer voice ("You have been slain!", "You have been deleted!", ...) and twelve in a
@@ -93,12 +93,12 @@ tick **Use my own sound files** in the settings and **restart the game** (not ju
 
 | File | Line |
 |---|---|
-| `kill_01` | Well played! For you, anyway. |
-| `kill_02` | Next! |
+| `kill_01` | Well played. Not by them, though. |
+| `kill_02` | GG. Easy game! |
 | `kill_03` | Was that a player or a training dummy? |
 | `kill_04` | Too easy. Keep going! |
 | `kill_05` | Another one for the collection! |
-| `kill_06` | Did they even have buttons? |
+| `kill_06` | Outstanding! Do it again! |
 | `kill_07` | Sit down! |
 | `kill_08` | Don't stop now, they're still coming! |
 | `kill_09` | Flawless. Well, almost. |
@@ -142,7 +142,7 @@ The volume setting picks pre-made quieter copies (`Media/Sounds/v75`, `v50`, `v2
 your own files play at full level on the chosen channel, so use the game's volume slider for that channel.
 
 ## Installation
-1. Download the zip and put the **`DSD`** folder into `<WoW Forever>/_forever_/Interface/AddOns/`
+1. Download **DSD-0.9.zip** from [Releases](https://github.com/3mbr4ce/dsd/releases) and put the **`DSD`** folder into `<WoW Forever>/_forever_/Interface/AddOns/`
    (the folder must contain `DSD.toc` directly).
 2. Start the game, then type `/dsd`.
 

@@ -3,7 +3,7 @@
 -- Three popup styles:
 --   fire    : burning seal of glow, flames, light rays, a slash and sparks; the title punches in. The effect
 --             textures (Media\FX) are Grudgekeeper's (vBaustad/Grudgekeeper, MIT, (c) 2026 vebjorn), and so are
---             the whoosh / stamp / clang / boom effect sounds (Media\Sounds\fx_*.ogg, made by its author with
+--             the whoosh / stamp / boom effect sounds (Media\Sounds\fx_*.ogg, made by its author with
 --             ElevenLabs). The animation code here is DSD's own.
 --   modern  : a flat dark card with an accent bar, sliding in (the DWD / AWA palette).
 --   classic : a Blizzard dialog box with gold text.
@@ -79,12 +79,12 @@ Announce.DEATH_LINES_F = {
 }
 -- a plain kill (no bigger call): one of ten sarcastic pep lines at random, kill_01 ... kill_10
 Announce.KILL_LINES = {
-  "Well played! For you, anyway.",
-  "Next!",
+  "Well played. Not by them, though.",
+  "GG. Easy game!",
   "Was that a player or a training dummy?",
   "Too easy. Keep going!",
   "Another one for the collection!",
-  "Did they even have buttons?",
+  "Outstanding! Do it again!",
   "Sit down!",
   "Don't stop now, they're still coming!",
   "Flawless. Well, almost.",
