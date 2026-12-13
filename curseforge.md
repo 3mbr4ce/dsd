@@ -11,7 +11,7 @@
 * **Dashboard**: your kills, deaths, assists, KDA, current and best kill streak and rumbles, plus a table of every character in your group with level, XP, class, item level and online status.
 * **Days and calendar**: All time by default. Step through the days or open the calendar to see who got how many kills on any day.
 * **Fights**: every kill, death and assist, yours and your friends'. Click one for the details: killing blow, zone, time, 1v1 or rumble (N vs M), and every ally and enemy around, in class colour with level and class.
-* **Highlights**: today's first blood, who is on a kill streak right now, the biggest rumble, today's top killers, the longest streak, the enemy your group hunts most and your nemesis.
+* **Highlights**: today's first blood, who is on a kill streak right now, the biggest rumble, today's top killers, the longest streak, the enemy your group hunts most, your nemesis and every manual change.
 * **Announcer**:
   * **First Blood, every day**: the first kill of the day in your friend group. Everyone hears it.
   * **Multi-kills** (kills within 18 seconds, adjustable): Double Kill, Triple Kill, Ultra Kill, Rampage.
@@ -23,6 +23,8 @@
 * **Kill popups** in three styles (Fire, Modern, Blizzard), with adjustable size, position and duration.
 * **Three looks** for the window: Modern, Blizzard and Grudge.
 * **Settings** for volume, sound channel, what to track, sharing and the minimap button. Your own sound files can replace any voice line.
+* **Manual entries**: add a kill, death or assist DSD missed, or remove one of your own. Every manual change is marked and shown to the whole group in Highlights.
+* **Demo mode**: a small toggle that fills DSD with made-up friends and fights, to see how it looks populated. Your real data stays untouched.
 * A page in the game's **Options > AddOns** with About and links.
 
 ![Fights](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/screenshots/fights.png)
