@@ -73,7 +73,7 @@ your friends' characters. No guild needed. Type **`/dsd`**.
   add or removal is listed for the whole group under **Highlights > Manual changes**, so nobody can quietly pad
   their stats. Friends need 0.9.2 or later to see removals.
 * **Demo mode** (small toggle at the bottom of the settings, or `/dsd demo`): fills every view with made-up
-  friends, fights and stats so you can see DSD populated, for example for screenshots. Display only: your real
+  characters (you and your alts included), friends, fights and stats so you can see DSD populated, for example for screenshots. Display only: your real
   data is kept aside, still tracked and shared, never overwritten, and nothing made up is ever sent or saved.
   Off again with the same toggle or at your next login.
 * **Minimap button**: left-click dashboard, right-click settings, drag to move.

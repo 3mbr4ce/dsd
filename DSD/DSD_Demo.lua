@@ -13,7 +13,7 @@ local FIELDS = { "friends", "records", "chars", "best", "fbSeen" }
 local real, fake = {}, {}
 
 local FRIENDS = {
-  { "Kara Stone", "PALADIN", "Human" }, { "Thalia Brightwind", "PRIEST", "NightElf" },
+  { "Kira Stonewell", "PALADIN", "Human" }, { "Thalia Brightwind", "PRIEST", "NightElf" },
   { "Borin Deepforge", "WARRIOR", "Dwarf" }, { "Nyx Ravencrest", "ROGUE", "Human" },
   { "Elandra Moonveil", "MAGE", "Gnome" }, { "Garrick Hale", "HUNTER", "Dwarf" },
 }
@@ -30,16 +30,18 @@ local ZONES = { "Hillsbrad Foothills", "Stranglethorn Vale", "Arathi Highlands",
 
 local function pick(t) return t[math.random(#t)] end
 
+-- "you" and your alt in demo mode: made up too, nothing of your real characters shows
+Demo.ME, Demo.ALT = "Aric Vale", "Bree Vale"
+
 local function build()
-  local me = Core.me()
+  local me = Demo.ME
   local now = time()
   local d = { friends = {}, records = {}, chars = {}, best = {}, fbSeen = {} }
-  local mine = real.chars and real.chars[me] or {}
-  local c = {}
-  for k, v in pairs(mine) do c[k] = v end
-  c.level, c.xp, c.xpMax = c.level or 38, c.xp or 41200, c.xpMax or 98000
-  c.class, c.ilvl, c.hk, c.mine, c.seen = c.class or "WARLOCK", c.ilvl or 41, (c.hk or 0) + 312, true, now
+  local c = { level = 38, xp = 41200, xpMax = 98000, class = "WARLOCK", race = "Human", ilvl = 41, hk = 312,
+    guild = "Deal Some Death", mine = true, seen = now, ver = DSD.VERSION }
   d.chars[me] = c
+  d.chars[Demo.ALT] = { level = 24, xp = 12000, xpMax = 52000, class = "HUNTER", race = "Dwarf", ilvl = 25, hk = 41,
+    mine = true, seen = now - 86400 * 2, ver = DSD.VERSION }
 
   local cast = { { name = me, class = c.class } }
   for i, f in ipairs(FRIENDS) do
@@ -52,6 +54,7 @@ local function build()
       ver = DSD.VERSION, seen = now }
     cast[#cast + 1] = { name = f[1], class = f[2], level = lvl }
   end
+  cast[#cast + 1] = { name = Demo.ALT, class = "HUNTER", level = 24, alt = true }
 
   -- each character's fights over the last 12 days, in time order so streaks and multi-kills add up
   local today = date("*t", now)
@@ -87,7 +90,7 @@ local function build()
       if math.random() < 0.45 then
         for _ = 1, math.random(1, 3) do
           local a = pick(cast)
-          if a.name ~= who.name and not rec.info[a.name] then
+          if a.name ~= who.name and not a.alt and not (who.alt and a.name == me) and not rec.info[a.name] then
             rec.allies[#rec.allies + 1] = a.name
             rec.info[a.name] = { c = a.class, l = a.level or c.level }
           end
@@ -109,7 +112,7 @@ local function build()
         if st > (d.best[who.name] or 0) then d.best[who.name] = st end
       elseif e.kind == "A" then
         local by = pick(cast)
-        rec.by = by.name ~= who.name and by.name or nil
+        rec.by = (by.name ~= who.name and not by.alt) and by.name or nil
       else
         st, lastK = 0, nil
       end
@@ -149,6 +152,7 @@ function Demo.set(on)
   Demo.on = on
   if on then
     for _, k in ipairs(FIELDS) do real[k] = DSDDB[k] end
+    Demo.me = Demo.ME
     fake = build()
     swapIn()
   else

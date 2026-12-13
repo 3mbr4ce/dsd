@@ -80,7 +80,15 @@ function Core.unitName(unit)
 end
 
 function Core.me()
+  local demo = DSD.Demo
+  if demo and demo.swapped and demo.me then return demo.me end   -- demo mode: a made-up character is "you"
   return Core.unitName("player") or "?"
+end
+
+-- your current kill streak (the live one; the made-up one in demo mode)
+function Core.myStreak()
+  if DSD.Demo and DSD.Demo.swapped then return Core.currentStreaks()[Core.me()] or 0 end
+  return Core.run.streak or 0
 end
 
 function Core.firstName(name) return name and name:match("^[^ ]+") or name end
@@ -412,6 +420,7 @@ end
 
 -- your own character's level, XP and so on, also sent to friends (Sync)
 function Core.updateSelf()
+  if DSD.Demo and DSD.Demo.swapped then return DSDDB.chars[Core.me()] or {} end   -- never your real stats in demo
   local me = Core.me()
   local c = DSDDB.chars[me] or {}
   DSDDB.chars[me] = c

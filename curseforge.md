@@ -26,7 +26,7 @@
 * **Three looks** for the window: Modern, Blizzard and Grudge.
 * **Settings** for volume, sound channel, what to track, sharing and the minimap button. Your own sound files can replace any voice line.
 * **Manual entries** (Settings > Add or remove a kill by hand): add a kill, death or assist DSD missed, or remove one of your own. Every manual change is marked and shown to the whole group in Highlights.
-* **Demo mode**: a small toggle that fills DSD with made-up friends and fights, to see how it looks populated. Your real data stays untouched.
+* **Demo mode**: a small toggle that fills DSD with made-up characters, friends and fights (you included), to see how it looks populated. Your real data stays untouched.
 * A page in the game's **Options > AddOns** with About and links.
 
 ![Fights](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/screenshots/fights.png)

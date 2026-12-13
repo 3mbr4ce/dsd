@@ -359,6 +359,16 @@ do
   a.Demo.set(true)
   check("demo: shows made-up records", A.DSDDB.records ~= realRecords and next(A.DSDDB.records) ~= nil)
   check("demo: made-up friends", A.DSDDB.friends["thalia brightwind"] ~= nil)
+  check("demo: you are made up too", a.Core.me() == "Aric Vale" and a.Core.alts()[1] == "Bree Vale")
+  local realName = false
+  for id, r in pairs(A.DSDDB.records) do
+    if r.who == "Ember Brace" or r.who == "Kara Stone" or id:find("Ember", 1, true) then realName = true end
+    for _, n in ipairs(r.allies or {}) do if n == "Ember Brace" or n == "Kara Stone" then realName = true end end
+  end
+  for n in pairs(A.DSDDB.chars) do if n == "Ember Brace" or n == "Kara Stone" then realName = true end end
+  check("demo: no real names anywhere", not realName)
+  a.Core.updateSelf()
+  check("demo: real stats stay out", A.DSDDB.chars["Aric Vale"].level == 38 and not A.DSDDB.chars["Ember Brace"])
   local hd = a.Core.highlights()
   check("demo: first blood today", hd.firstBlood ~= nil)
   for _, tab in ipairs({ "dashboard", "fights", "highlights", "friends", "settings" }) do a.UI.selectTab(tab) end
@@ -379,7 +389,8 @@ do
   check("demo: nothing made up reaches friends", not leaked and not B.DSDDB.friends["thalia brightwind"])
   check("demo: still showing demo after the event", A.DSDDB.records ~= realRecords)
   a.Demo.set(false)
-  check("demo off: real data back", A.DSDDB.records == realRecords and A.DSDDB.friends == realFriends)
+  check("demo off: real data back", A.DSDDB.records == realRecords and A.DSDDB.friends == realFriends
+    and a.Core.me() == "Ember Brace")
   a.Demo.set(true)
   A.fire("PLAYER_LOGOUT")
   check("demo: logout puts real data back before saving", A.DSDDB.records == realRecords)

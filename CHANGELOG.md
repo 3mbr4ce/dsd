@@ -7,6 +7,7 @@
   their friends' kills show on all of them (the last character you played saved the newest data). A character
   of yours can no longer be a friend (that showed your main twice); such entries are dropped at login, and
   your alts appear on the dashboard as "(your alt)".
+* Demo mode replaces you and your alts too: every name on screen is made up ("Aric Vale" and an alt).
 
 ## 0.9.2 (2026-12-13)
 * Demo mode: a small toggle in the settings (or `/dsd demo`) shows made-up friends, fights and stats in every

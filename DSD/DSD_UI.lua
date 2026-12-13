@@ -495,7 +495,7 @@ function UI.buildDashboard()
       cards[5].val:SetText(mine.best or 0)
     else
       UI.plain(cards[5].cap, "STREAK / BEST")
-      cards[5].val:SetText((Core.run.streak or 0) .. " / " .. (DSDDB.best[me] or 0))
+      cards[5].val:SetText(Core.myStreak() .. " / " .. (DSDDB.best[me] or 0))
     end
     cards[6].val:SetText(mine.rumbles)
     local fb = Core.firstBlood(day or Core.today())
@@ -1338,7 +1338,7 @@ function UI.buildMinimap()
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:SetText("DSD — " .. DSD.TAGLINE, 1, 0.82, 0)
     local s = Core.kda()[Core.me()] or { k = 0, d = 0, a = 0 }
-    GameTooltip:AddLine(string.format("K %d  D %d  A %d  ·  streak %d", s.k, s.d, s.a, Core.run.streak or 0), 1, 1, 1)
+    GameTooltip:AddLine(string.format("K %d  D %d  A %d  ·  streak %d", s.k, s.d, s.a, Core.myStreak()), 1, 1, 1)
     GameTooltip:AddLine("Left-click: dashboard", 0.8, 0.8, 0.8)
     GameTooltip:AddLine("Right-click: settings", 0.8, 0.8, 0.8)
     GameTooltip:AddLine("Drag: move the button", 0.6, 0.6, 0.6)
