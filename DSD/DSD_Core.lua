@@ -104,6 +104,7 @@ Core.DEFAULTS = {
   friendPopups = true,
   friendSounds = true,      -- "an ally / an enemy has been slain" for friends' deaths and kills
   sync = true,
+  deathVoice = true,        -- a random funny line (death_01..10) when you die in world PvP
   multiWindow = 18,
   minimap = true,
   minimapAngle = 200,

@@ -33,6 +33,9 @@ your friends' characters. No guild needed. Type **`/dsd`**.
     same moment, each may hear their own first blood called; the stats then show the real first one by the
     kill times (a tie goes to the name first in the alphabet), the same for everyone.
   * A multi-kill and a streak on the same kill play one after the other, multi-kill first.
+* **Death calls**: when you die to an enemy player in the world, the announcer calls one of ten lines at
+  random (never the same twice in a row): "You have been slain!" and funny variants such as
+  "You have been deleted!" or "Spirit healer! Party of one!" (toggle in the settings).
 * **Kill popups** in three styles: **Fire** (burning glow, flames, light rays, a slash and sparks, the title
   punches in; Grudgekeeper-like), **Modern** and **Blizzard**. Size and position adjustable.
 * **Friends' kills and deaths** pop up small and live, with a notification voice on your side:
@@ -80,7 +83,23 @@ tick **Use my own sound files** in the settings and **restart the game** (not ju
 `mega_kill`, `unstoppable`, `wicked_sick`, `monster_kill`, `godlike`, `holy_shit`, `kill`,
 `an_enemy_has_been_slain` (a friend got a kill), `an_ally_has_been_slain` (a friend died)
 
-For example `DSD/Media/Custom/an_ally_has_been_slain.mp3`.
+`death_01` ... `death_10` (your own death in world PvP, one at random):
+
+| File | Line |
+|---|---|
+| `death_01` | You have been slain! |
+| `death_02` | You have been slain. Again! |
+| `death_03` | You have been deleted! |
+| `death_04` | You have been humbled! |
+| `death_05` | You have been outplayed! |
+| `death_06` | Shut down! Back to the graveyard! |
+| `death_07` | You died. Blame the lag! |
+| `death_08` | Spirit healer! Party of one! |
+| `death_09` | Ouch! That one goes in the highlight reel! |
+| `death_10` | Revenge is now on the menu! |
+
+For example `DSD/Media/Custom/an_ally_has_been_slain.mp3`. The death lines' built-in voices are espeak-ng
+placeholders too.
 
 The volume setting picks pre-made quieter copies (`Media/Sounds/v75`, `v50`, `v25`) of the built-in sounds;
 your own files play at full level on the chosen channel, so use the game's volume slider for that channel.

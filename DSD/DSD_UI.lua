@@ -846,12 +846,19 @@ function UI.buildSettings()
   widgets.custom = UI.checkbox(col2, "Use my own sound files (Media\\Custom)", function(v) s().customSounds = v end)
   widgets.custom:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -126)
   widgets.custom.label:SetWidth(320)
+  widgets.deathVoice = UI.checkbox(col2, "Funny voice line when I die in PvP", function(v) s().deathVoice = v end)
+  widgets.deathVoice:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -146)
   local testAll = UI.button(col2, 130, 22, "Play all sounds", "slate")
-  testAll:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -150)
+  testAll:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -168)
+  local testDeath = UI.button(col2, 110, 22, "Test death", "slate")
+  testDeath:SetPoint("LEFT", testAll, "RIGHT", 6, 0)
+  testDeath:SetScript("OnClick", function()
+    Announce.death({ foe = "Grimtusk Bloodaxe", fc = "WARRIOR", fl = 34 })
+  end)
   testAll:SetScript("OnClick", function() Announce.testAll() end)
 
   -- TRACKING
-  section(col2, "TRACK", -190)
+  section(col2, "TRACK", -198)
   local checks = {
     { "trackKills", "My kills" }, { "trackAssists", "My assists" }, { "trackDeaths", "My deaths to enemy players" },
     { "friendPopups", "Popups for friends' kills and deaths" }, { "friendSounds", "\"An ally / enemy has been slain\" sounds" },
@@ -862,11 +869,11 @@ function UI.buildSettings()
       s()[c[1]] = v
       if c[1] == "minimap" then UI.applyMinimap() end
     end)
-    cb:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -206 - (i - 1) * 21)
+    cb:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -214 - (i - 1) * 21)
     widgets[c[1]] = cb
   end
   local reset = UI.button(col2, 170, 22, "Delete all records", "dangerHover")
-  reset:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -362)
+  reset:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -370)
   reset:SetScript("OnClick", function(self)
     local now = GetTime()
     if self.armedAt and now - self.armedAt < 4 then
@@ -881,7 +888,7 @@ function UI.buildSettings()
     end
   end)
   local credit = Style.text(col2, 9, "textMuted")
-  credit:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -396)
+  credit:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -400)
   credit:SetWidth(340)
   credit:SetJustifyH("LEFT")
   credit:SetText("Popup effects and effect sounds: Grudgekeeper by vebjorn (MIT). Voice lines are DSD's own "
@@ -899,6 +906,7 @@ function UI.buildSettings()
     widgets.volume:SetValueQuiet(st.volume or 100)
     widgets.channel:Select(st.channel or "Master")
     widgets.custom:SetChecked(st.customSounds)
+    widgets.deathVoice:SetChecked(st.deathVoice)
     for _, c in ipairs(checks) do widgets[c[1]]:SetChecked(st[c[1]]) end
   end
 end

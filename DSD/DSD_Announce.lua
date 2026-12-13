@@ -50,9 +50,24 @@ local SLOTS = {
   an_ally_has_been_slain  = { title = "AN ALLY HAS BEEN SLAIN", tier = "death" },
   an_enemy_has_been_slain = { title = "AN ENEMY HAS BEEN SLAIN", tier = 1 },
 }
+-- announcer calls ("You have been slain!" and funny variants) when you die in world PvP, one at random: death_01 ... death_10
+Announce.DEATH_LINES = {
+  "You have been slain!",
+  "You have been slain. Again!",
+  "You have been deleted!",
+  "You have been humbled!",
+  "You have been outplayed!",
+  "Shut down! Back to the graveyard!",
+  "You died. Blame the lag!",
+  "Spirit healer! Party of one!",
+  "Ouch! That one goes in the highlight reel!",
+  "Revenge is now on the menu!",
+}
+for i = 1, #Announce.DEATH_LINES do SLOTS[string.format("death_%02d", i)] = { title = "SLAIN", tier = "death" } end
 Announce.SLOTS = SLOTS
 Announce.SLOT_ORDER = { "first_blood", "double_kill", "triple_kill", "ultra_kill", "rampage", "killing_spree",
-  "dominating", "mega_kill", "unstoppable", "wicked_sick", "monster_kill", "godlike", "holy_shit", "kill", "an_enemy_has_been_slain", "an_ally_has_been_slain" }
+  "dominating", "mega_kill", "unstoppable", "wicked_sick", "monster_kill", "godlike", "holy_shit", "kill", "an_enemy_has_been_slain", "an_ally_has_been_slain",
+  "death_01", "death_02", "death_03", "death_04", "death_05", "death_06", "death_07", "death_08", "death_09", "death_10" }
 
 ----------------------------------------------------------------------------------------------------
 -- Sound
@@ -432,10 +447,25 @@ function Announce.assist(rec)
     count = rumbleText(rec), small = true })
 end
 
+local lastDeathLine
+function Announce.deathLine()
+  local n = #Announce.DEATH_LINES
+  local i = math.random(1, n)
+  if i == lastDeathLine and n > 1 then i = i % n + 1 end    -- never the same line twice in a row
+  lastDeathLine = i
+  return string.format("death_%02d", i), Announce.DEATH_LINES[i]
+end
+
 function Announce.death(rec)
   local ended = Core.run.ended or 0
-  enqueue({ title = "SLAIN", tier = "death", sub = "by " .. Announce.foeText(rec),
-    count = ended >= 3 and ("Your " .. ended .. " kill streak ended") or nil })
+  local voice, line
+  if Core.S().deathVoice then voice, line = Announce.deathLine() end
+  -- a short line is the title itself; a long one goes under it
+  local title, quote = "YOU HAVE BEEN SLAIN!", nil
+  if line and #line <= 26 then title = line:upper() elseif line then quote = "\"" .. line .. "\"" end
+  local streak = (ended >= 3) and ("your " .. ended .. " kill streak ended") or nil
+  enqueue({ title = title, tier = "death", voice = voice, sub = "by " .. Announce.foeText(rec),
+    count = (quote and streak) and (quote .. "  ·  " .. streak) or quote or streak })
 end
 
 -- a friend's kill or death, live from sync: "An enemy has been slain" / "An ally has been slain".

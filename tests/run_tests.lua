@@ -126,6 +126,7 @@ M.advance(2)
 local deaths = a.Core.records(function(x) return x.kind == "D" end)
 check("death recorded", #deaths == 1 and deaths[1].foe == "Grim Tusk")
 check("streak reset", a.Core.run.streak == 0)
+check("a funny death line played", table.concat(A.played, " "):find("death_%d%d%.ogg") ~= nil)
 check("B heard an ally has been slain", table.concat(B.played, " "):find("an_ally_has_been_slain", 1, true))
 check("KDA", a.Core.kda()["Ember Brace"].k == 13 and a.Core.kda()["Ember Brace"].d == 1)
 
