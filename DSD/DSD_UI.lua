@@ -752,8 +752,8 @@ function UI.buildFriends()
         if self.armedAt and now - self.armedAt < 4 then
           self.armedAt = nil
           self:SetLabel("Remove")
-          Core.removeFriend(it.name)
-          UI.say(it.name .. " removed from your friends. Their records stay.")
+          local ok, why = Core.removeFriend(it.name)
+          UI.say(ok and (it.name .. " removed from your friends. Their records stay.") or why)
           UI.refresh()
         else
           self.armedAt = now
@@ -993,6 +993,7 @@ function UI.buildSettings()
   reset:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -370)
   reset:SetScript("OnClick", function(self)
     local now = GetTime()
+    if DSD.Demo and DSD.Demo.on then UI.say("Demo mode is on: switch it off first.") return end
     if self.armedAt and now - self.armedAt < 4 then
       self.armedAt = nil
       self:SetLabel("Delete all records")
@@ -1004,6 +1005,16 @@ function UI.buildSettings()
       self:SetLabel("Sure? Click again")
     end
   end)
+  -- demo mode: tiny, next to the delete button
+  widgets.demo = UI.checkbox(col2, "Demo mode", function(v)
+    DSD.Demo.set(v)
+    UI.say(v and "Demo mode on: made-up friends and fights, for a look at DSD populated. Your real data is untouched, "
+      .. "still tracked and shared. Off again here, with /dsd demo, or at your next login."
+      or "Demo mode off: your real data is back.")
+  end)
+  widgets.demo:SetSize(110, 16)
+  widgets.demo.label:SetTextColor(0.55, 0.6, 0.68)
+  widgets.demo:SetPoint("LEFT", reset, "RIGHT", 16, 0)
   local credit = Style.text(col2, 9, "textMuted")
   credit:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -400)
   credit:SetWidth(340)
@@ -1026,6 +1037,7 @@ function UI.buildSettings()
     widgets.channel:Select(st.channel or "Master")
     widgets.custom:SetChecked(st.customSounds)
     widgets.deathCalls:Select(st.deathCalls or "mixed")
+    widgets.demo:SetChecked(DSD.Demo.on)
     for _, c in ipairs(checks) do widgets[c[1]]:SetChecked(st[c[1]]) end
   end
 end

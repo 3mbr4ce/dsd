@@ -2,7 +2,7 @@
 ## Title: DSD - Deal Some Death
 ## Notes: World PvP tracker for WoW: Forever: your kills, deaths and assists, who was in the fight (1v1 or rumble), a DotA-style multi-kill and kill-streak announcer with popups, and your friends' kills, levels and XP shared over hidden addon whispers. Dashboard, minimap button (/dsd).
 ## Author: 3mbr4ce
-## Version: 0.9.1
+## Version: 0.9.2
 ## X-License: All Rights Reserved (Media\FX and Media\Sounds\fx_*: Grudgekeeper, MIT)
 ## X-Website: https://github.com/3mbr4ce/dsd
 ## SavedVariables: DSDDB
@@ -15,6 +15,7 @@ DSD_Widgets.lua
 DSD_Core.lua
 DSD_Sync.lua
 DSD_Announce.lua
+DSD_Demo.lua
 DSD_UI.lua
 DSD_Options.lua
 DSD.lua

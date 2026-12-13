@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.2 (2026-12-13)
+* Demo mode: a small toggle in the settings (or `/dsd demo`) shows made-up friends, fights and stats in every
+  view. Display only: real data stays untouched, keeps being tracked and shared, and nothing made up is sent or saved.
+
 ## 0.9.1 (2026-12-13)
 * Fight details: allies and enemies around are listed one per line in class colour, with level and class.
   Fights record and share each player's class and level.

@@ -7,7 +7,7 @@ deaths and assists out in the world, notes who was in each fight (a clean 1v1 or
 your multi-kills and kill streaks with a DotA-style announcer and big kill popups, and shares all of it with
 your friends' characters. No guild needed. Type **`/dsd`**.
 
-**Version 0.9.1.** English only. Please report what you see in game.
+**Version 0.9.2.** English only. Please report what you see in game.
 
 <p align="center">
   <img src="docs/screenshots/dashboard.png" alt="Dashboard" width="49%">
@@ -63,6 +63,10 @@ your friends' characters. No guild needed. Type **`/dsd`**.
   channel, your own sound files, what to track, sharing, multi-kill window, minimap button.
 * **Options > AddOns page** in the game's settings: buttons that open DSD's settings or dashboard, About,
   and links (Linktree and the GitHub pages of DSD, DWD and AWA). `/dsd about` opens it.
+* **Demo mode** (small toggle at the bottom of the settings, or `/dsd demo`): fills every view with made-up
+  friends, fights and stats so you can see DSD populated, for example for screenshots. Display only: your real
+  data is kept aside, still tracked and shared, never overwritten, and nothing made up is ever sent or saved.
+  Off again with the same toggle or at your next login.
 * **Minimap button**: left-click dashboard, right-click settings, drag to move.
 
 ## How detection works
@@ -160,7 +164,7 @@ The volume setting picks pre-made quieter copies (`Media/Sounds/v75`, `v50`, `v2
 your own files play at full level on the chosen channel, so use the game's volume slider for that channel.
 
 ## Installation
-1. Download **DSD-0.9.1.zip** from [Releases](https://github.com/3mbr4ce/dsd/releases) and put the **`DSD`** folder into `<WoW Forever>/_forever_/Interface/AddOns/`
+1. Download **DSD-0.9.2.zip** from [Releases](https://github.com/3mbr4ce/dsd/releases) and put the **`DSD`** folder into `<WoW Forever>/_forever_/Interface/AddOns/`
    (the folder must contain `DSD.toc` directly).
 2. Start the game, then type `/dsd`.
 
@@ -172,6 +176,7 @@ your own files play at full level on the chosen channel, so use the game's volum
 | `/dsd remove First Last` | remove a friend |
 | `/dsd fights`, `/dsd highlights`, `/dsd friends`, `/dsd settings` | open that tab |
 | `/dsd about` | DSD's page in the game's Options > AddOns |
+| `/dsd demo` | demo mode on or off (made-up data, display only) |
 | `/dsd sync` | ask every friend for what you missed |
 | `/dsd test` | the next kill of a pretend streak (try it a few times quickly) |
 | `/dsd sounds` | play every voice line |

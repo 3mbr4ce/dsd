@@ -15,7 +15,7 @@ local ADDON, DSD = ...
 local Core = {}
 DSD.Core = Core
 
-DSD.VERSION = "0.9.1"
+DSD.VERSION = "0.9.2"
 DSD.TAGLINE = "Deal Some Death"
 
 ----------------------------------------------------------------------------------------------------
@@ -167,7 +167,10 @@ end
 function Core.isFriend(name) return Core.friend(name) ~= nil end
 
 -- returns ok, message. "First Last" is best; a first name alone works and is completed when they answer.
+local DEMO_LOCK = "Demo mode is on. Switch it off in the settings to change your friends."
+
 function Core.addFriend(name)
+  if DSD.Demo and DSD.Demo.swapped then return false, DEMO_LOCK end
   name = Core.short(name)
   if not name then return false, "Type a character name (First Last)." end
   name = name:gsub("(%S)(%S*)", function(a, b) return a:upper() .. b:lower() end)
@@ -182,8 +185,10 @@ function Core.addFriend(name)
 end
 
 function Core.removeFriend(name)
+  if DSD.Demo and DSD.Demo.swapped then return false, DEMO_LOCK end
   name = Core.short(name)
   if name then DSDDB.friends[name:lower()] = nil end
+  return true
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -281,7 +286,7 @@ function Core.currentStreaks()
   for _, r in ipairs(recs) do
     if r.kind == "K" then out[r.who] = r.st or ((out[r.who] or 0) + 1) else out[r.who] = 0 end
   end
-  out[Core.me()] = Core.run.streak or 0
+  if not (DSD.Demo and DSD.Demo.swapped) then out[Core.me()] = Core.run.streak or 0 end
   return out
 end
 
@@ -723,7 +728,9 @@ handlers.PLAYER_LEVEL_UP = handlers.PLAYER_XP_UPDATE
 ev:SetScript("OnEvent", function(_, event, ...)
   local fn = handlers[event]
   if fn then
-    local ok, err = pcall(fn, ...)
+    local demo = DSD.Demo
+    local ok, err
+    if demo and demo.swapped then ok, err = demo.withReal(fn, ...) else ok, err = pcall(fn, ...) end
     if not ok and DSD.debug then print("DSD error in " .. event .. ": " .. tostring(err)) end
   end
 end)

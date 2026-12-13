@@ -14,6 +14,7 @@ local function help()
   UI.say("/dsd friends  ·  /dsd fights  ·  /dsd highlights  ·  /dsd settings  ·  /dsd sync")
   UI.say("/dsd about  DSD's page in the game's Options > AddOns")
   UI.say("/dsd test  next pretend kill (announcer)   ·   /dsd sounds  play every voice line")
+  UI.say("/dsd demo  demo mode on or off (made-up data, display only)")
 end
 
 SLASH_DSD1 = "/dsd"
@@ -27,11 +28,17 @@ SlashCmdList.DSD = function(msg)
     UI.say(text)
     UI.refresh()
   elseif cmd == "remove" or cmd == "del" then
-    if Core.friend(rest) then Core.removeFriend(rest) UI.say(rest .. " removed.") UI.refresh()
+    if Core.friend(rest) then
+      local ok, why = Core.removeFriend(rest)
+      UI.say(ok and (rest .. " removed.") or why) UI.refresh()
     else UI.say("No friend named " .. rest .. ".") end
   elseif cmd == "friends" or cmd == "fights" or cmd == "settings" or cmd == "dashboard"
       or cmd == "highlights" then
     UI.show(true) UI.selectTab(cmd)
+  elseif cmd == "demo" then
+    DSD.Demo.set(not DSD.Demo.on)
+    UI.say(DSD.Demo.on and "Demo mode on (made-up data, display only). /dsd demo again to switch it off."
+      or "Demo mode off: your real data is back.")
   elseif cmd == "sync" then
     DSD.Sync.forceAll() UI.say("Asking your friends for their kills and stats.")
   elseif cmd == "about" or cmd == "options" then DSD.Options.open()

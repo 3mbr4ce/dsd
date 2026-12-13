@@ -292,6 +292,42 @@ check("2 s popup gone after 2.5 s", not A.DSDPopup:IsShown())
 A.DSDDB.settings.popupDuration = 2.5
 check("popups ran", true)
 
+-- demo mode: made-up data on screen, real data untouched, still tracked and shared, never sent
+do
+  local realRecords, realFriends = A.DSDDB.records, A.DSDDB.friends
+  local nReal = 0 for _ in pairs(realRecords) do nReal = nReal + 1 end
+  local sentBefore = #(A.sent or {})
+  a.Demo.set(true)
+  check("demo: shows made-up records", A.DSDDB.records ~= realRecords and next(A.DSDDB.records) ~= nil)
+  check("demo: made-up friends", A.DSDDB.friends["thalia brightwind"] ~= nil)
+  local hd = a.Core.highlights()
+  check("demo: first blood today", hd.firstBlood ~= nil)
+  for _, tab in ipairs({ "dashboard", "fights", "highlights", "friends", "settings" }) do a.UI.selectTab(tab) end
+  a.UI.setDay(a.Core.today()) a.UI.setDay(nil)
+  check("demo: friends locked", not a.Core.addFriend("Some One"))
+  -- a real kill during demo goes into the real records and is shared with B
+  A.units.nameplate60 = { name = "Demo", surname = "Victim", level = 30, class = "ROGUE", race = "Orc", guid = "Player-9-DemoV", enemy = true }
+  A.fire("NAME_PLATE_UNIT_ADDED", "nameplate60")
+  A.fire("PARTY_KILL", "Player-1-Ember", "Player-9-DemoV")
+  M.advance(3)
+  local n2 = 0 for _ in pairs(realRecords) do n2 = n2 + 1 end
+  check("demo: real kill still recorded", n2 == nReal + 1, n2 - nReal)
+  local gotIt = false
+  for _, r in pairs(B.DSDDB.records) do if r.foe == "Demo Victim" then gotIt = true end end
+  check("demo: real kill still shared", gotIt)
+  local leaked = false
+  for _, r in pairs(B.DSDDB.records) do if r.who == "Thalia Brightwind" then leaked = true end end
+  check("demo: nothing made up reaches friends", not leaked and not B.DSDDB.friends["thalia brightwind"])
+  check("demo: still showing demo after the event", A.DSDDB.records ~= realRecords)
+  a.Demo.set(false)
+  check("demo off: real data back", A.DSDDB.records == realRecords and A.DSDDB.friends == realFriends)
+  a.Demo.set(true)
+  A.fire("PLAYER_LOGOUT")
+  check("demo: logout puts real data back before saving", A.DSDDB.records == realRecords)
+  a.Demo.set(false)
+  check("demo: off after logout swap", A.DSDDB.records == realRecords and not a.Demo.on)
+end
+
 -- volume levels
 A.DSDDB.settings.volume = 50
 local p0 = #A.played

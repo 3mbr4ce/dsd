@@ -30,7 +30,7 @@ local function clean(v, n)
   return v:sub(1, n or 40)
 end
 
-local function enabled() return DSDDB and Core.S().sync end
+local function enabled() return DSDDB and Core.S().sync and not (DSD.Demo and DSD.Demo.swapped) end
 
 ----------------------------------------------------------------------------------------------------
 -- Sending
@@ -255,7 +255,7 @@ function Sync.start()
     if prefix ~= PREFIX or channel ~= "WHISPER" then return end
     if Core.Secret(text) or Core.Secret(sender) or type(text) ~= "string" then return end
     if not enabled() then return end
-    local ok, err = pcall(onMessage, text, Core.short(sender))
+    local ok, err = DSD.Demo.withReal(onMessage, text, Core.short(sender))
     if not ok and DSD.debug then print("DSD sync error: " .. tostring(err)) end
   end)
   C_Timer.NewTicker(SEND_EVERY, pump)
