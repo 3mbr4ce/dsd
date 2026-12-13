@@ -1,0 +1,26 @@
+# Push a tag like v0.9 and this builds DSD-<version>.zip (the DSD folder plus README and CHANGELOG)
+# and publishes it as a GitHub release.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build zip
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          cp README.md CHANGELOG.md DSD/
+          zip -qr "DSD-${VERSION}.zip" DSD
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" "DSD-${VERSION}.zip" \
+            --title "DSD ${VERSION}" \
+            --notes "Download DSD-${VERSION}.zip, put the DSD folder into <WoW Forever>/_forever_/Interface/AddOns/, start the game and type /dsd. See the README and CHANGELOG."
