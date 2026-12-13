@@ -1,1 +1,1 @@
-Put your own voice lines here (see README.md): first_blood.ogg, double_kill.ogg, ... Restart the game after adding files.
+Put your own voice lines here (see README.md): first_blood.ogg, double_kill.ogg, ..., an_ally_has_been_slain.mp3, an_enemy_has_been_slain.mp3 (.ogg or .mp3). Tick "Use my own sound files" in /dsd settings and restart the game after adding files.

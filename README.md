@@ -28,7 +28,9 @@ your friends' characters. No guild needed. Type **`/dsd`**.
   * A multi-kill and a streak on the same kill play one after the other, multi-kill first.
 * **Kill popups** in three styles: **Fire** (burning glow, flames, light rays, a slash and sparks, the title
   punches in; Grudgekeeper-like), **Modern** and **Blizzard**. Size and position adjustable.
-* **Friends' kills** pop up small and live (their streak call, optional sound).
+* **Friends' kills and deaths** pop up small and live, with a notification voice on your side:
+  **"An enemy has been slain"** when a friend gets a kill, **"An ally has been slain"** when a friend dies
+  to an enemy player (toggle in the settings).
 * **Three looks** for the window: **Modern** (the DWD / AWA dark slate), **Blizzard** (dialog border, red
   buttons, gold text) and **Grudge** (blood red, bronze, parchment).
 * **Settings**: look, popup style and size, test buttons, volume (off / 25 / 50 / 75 / 100 %), sound
@@ -67,7 +69,10 @@ The original DotA / Unreal Tournament announcer recordings are copyrighted and a
 tick **Use my own sound files** in the settings and **restart the game** (not just `/reload`):
 
 `first_blood`, `double_kill`, `triple_kill`, `ultra_kill`, `rampage`, `killing_spree`, `dominating`,
-`mega_kill`, `unstoppable`, `wicked_sick`, `monster_kill`, `godlike`, `holy_shit`, `kill`
+`mega_kill`, `unstoppable`, `wicked_sick`, `monster_kill`, `godlike`, `holy_shit`, `kill`,
+`an_enemy_has_been_slain` (a friend got a kill), `an_ally_has_been_slain` (a friend died)
+
+For example `DSD/Media/Custom/an_ally_has_been_slain.mp3`.
 
 The volume setting picks pre-made quieter copies (`Media/Sounds/v75`, `v50`, `v25`) of the built-in sounds;
 your own files play at full level on the chosen channel, so use the game's volume slider for that channel.

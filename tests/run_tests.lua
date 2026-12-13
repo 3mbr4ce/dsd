@@ -72,6 +72,7 @@ M.advance(2)
 check("first blood announced", table.concat(A.played, " "):find("first_blood", 1, true))
 check("B got A's kill live", B.DSDDB.records["Ember Brace-1"] ~= nil)
 check("B popup shown for friend kill", B.DSDPopup ~= nil)
+check("B heard an enemy has been slain", table.concat(B.played, " "):find("an_enemy_has_been_slain", 1, true))
 
 -- multi-kill and streak: kills 2..12 quickly
 local played = {}
@@ -123,6 +124,7 @@ M.advance(2)
 local deaths = a.Core.records(function(x) return x.kind == "D" end)
 check("death recorded", #deaths == 1 and deaths[1].foe == "Grim Tusk")
 check("streak reset", a.Core.run.streak == 0)
+check("B heard an ally has been slain", table.concat(B.played, " "):find("an_ally_has_been_slain", 1, true))
 check("KDA", a.Core.kda()["Ember Brace"].k == 13 and a.Core.kda()["Ember Brace"].d == 1)
 
 -- not a player / friendly / own faction: ignored

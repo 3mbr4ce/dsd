@@ -45,10 +45,13 @@ local SLOTS = {
   godlike       = { title = "GODLIKE!", tier = 5 },
   holy_shit     = { title = "BEYOND GODLIKE!", tier = 6 },
   kill          = { title = "KILL", tier = 0 },
+  -- played on your addon when a friend dies / gets a kill (sent over sync)
+  an_ally_has_been_slain  = { title = "AN ALLY HAS BEEN SLAIN", tier = "death" },
+  an_enemy_has_been_slain = { title = "AN ENEMY HAS BEEN SLAIN", tier = 1 },
 }
 Announce.SLOTS = SLOTS
 Announce.SLOT_ORDER = { "first_blood", "double_kill", "triple_kill", "ultra_kill", "rampage", "killing_spree",
-  "dominating", "mega_kill", "unstoppable", "wicked_sick", "monster_kill", "godlike", "holy_shit", "kill" }
+  "dominating", "mega_kill", "unstoppable", "wicked_sick", "monster_kill", "godlike", "holy_shit", "kill", "an_enemy_has_been_slain", "an_ally_has_been_slain" }
 
 ----------------------------------------------------------------------------------------------------
 -- Sound
@@ -434,19 +437,25 @@ function Announce.death(rec)
     count = ended >= 3 and ("Your " .. ended .. " kill streak ended") or nil })
 end
 
--- a friend's kill or death, live from sync
+-- a friend's kill or death, live from sync: "An enemy has been slain" / "An ally has been slain"
 function Announce.friendEvent(r)
   local s = Core.S()
-  if not s.friendPopups then return end
+  local voice = (r.kind == "K") and "an_enemy_has_been_slain" or (r.kind == "D") and "an_ally_has_been_slain" or nil
+  if not voice then return end
   local silent = not s.friendSounds
+  if not s.friendPopups then
+    if not silent then Announce.sound(voice) end
+    return
+  end
   if r.kind == "K" then
+    -- the title shows their streak call when they have one, the voice is the ally notification
     local slots = Core.callouts({ kills = 2, streak = r.st or 1, multi = r.mk or 1 })
-    local slot = slots[#slots]
-    local meta = SLOTS[slot] or SLOTS.kill
-    enqueue({ title = r.who .. ": " .. meta.title, tier = meta.tier, voice = slot, silent = silent, small = true,
+    local meta = SLOTS[slots[#slots]] or SLOTS.kill
+    local title = (meta == SLOTS.kill) and (r.who .. " got a kill") or (r.who .. ": " .. meta.title)
+    enqueue({ title = title, tier = meta.tier, voice = voice, silent = silent, small = true, noFx = true,
       sub = "killed " .. Announce.foeText(r) .. (r.z and (" in " .. r.z) or ""), count = rumbleText(r) })
-  elseif r.kind == "D" then
-    enqueue({ title = r.who .. " was slain", tier = "death", silent = true, small = true,
+  else
+    enqueue({ title = r.who .. " was slain", tier = "death", voice = voice, silent = silent, small = true, noFx = true,
       sub = "by " .. Announce.foeText(r) .. (r.z and (" in " .. r.z) or "") })
   end
 end

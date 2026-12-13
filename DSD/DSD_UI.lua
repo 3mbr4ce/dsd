@@ -627,7 +627,7 @@ function UI.buildSettings()
   section(col2, "TRACK", -190)
   local checks = {
     { "trackKills", "My kills" }, { "trackAssists", "My assists" }, { "trackDeaths", "My deaths to enemy players" },
-    { "friendPopups", "Popups for friends' kills" }, { "friendSounds", "Sounds for friends' kills" },
+    { "friendPopups", "Popups for friends' kills and deaths" }, { "friendSounds", "\"An ally / enemy has been slain\" sounds" },
     { "sync", "Share with friends (addon whispers)" }, { "minimap", "Minimap button" },
   }
   for i, c in ipairs(checks) do
