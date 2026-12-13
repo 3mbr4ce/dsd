@@ -23,7 +23,7 @@
 * **Kill popups** in three styles (Fire, Modern, Blizzard), with adjustable size, position and duration.
 * **Three looks** for the window: Modern, Blizzard and Grudge.
 * **Settings** for volume, sound channel, what to track, sharing and the minimap button. Your own sound files can replace any voice line.
-* **Manual entries**: add a kill, death or assist DSD missed, or remove one of your own. Every manual change is marked and shown to the whole group in Highlights.
+* **Manual entries** (Settings > Add or remove a kill by hand): add a kill, death or assist DSD missed, or remove one of your own. Every manual change is marked and shown to the whole group in Highlights.
 * **Demo mode**: a small toggle that fills DSD with made-up friends and fights, to see how it looks populated. Your real data stays untouched.
 * A page in the game's **Options > AddOns** with About and links.
 
@@ -48,6 +48,7 @@ Forever closes the combat log to addons, so DSD uses what the game still gives: 
 * `/dsd add First Last` / `/dsd remove First Last`
 * `/dsd fights`, `/dsd highlights`, `/dsd friends`, `/dsd settings`
 * `/dsd sync` asks every friend for what you missed
+* `/dsd demo` turns demo mode on or off (made-up data, display only)
 * `/dsd test` plays the next kill of a test streak, `/dsd sounds` plays every sound
 * `/dsd about` opens DSD's page in the game's options
 * `/dsd help` lists all commands
