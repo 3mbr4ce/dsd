@@ -35,7 +35,7 @@ your friends' characters. No guild needed. Type **`/dsd`**.
   * A multi-kill and a streak on the same kill play one after the other, multi-kill first.
 * **Death calls**: when you die to an enemy player in the world, a random line plays (never the same twice in
   a row): ten in a male announcer voice ("You have been slain!", "You have been deleted!", ...) and ten in a
-  female voice ("Oh no. Not the face!", "Down, but still fabulous!", ...). Settings: Off, Male, Female or Mixed.
+  female voice teasing you ("Aww, did you just die? Cute.", "Oh honey. No.", ...). Settings: Off, Male, Female or Mixed.
 * **Kill popups** in three styles: **Fire** (burning glow, flames, light rays, a slash and sparks, the title
   punches in; Grudgekeeper-like), **Modern** and **Blizzard**. Size and position adjustable.
 * **Friends' kills and deaths** pop up small and live, with a notification voice on your side:
@@ -102,16 +102,16 @@ tick **Use my own sound files** in the settings and **restart the game** (not ju
 
 | File | Line |
 |---|---|
-| `death_f_01` | You have been slain, sweetie! |
-| `death_f_02` | Oh no. Not the face! |
-| `death_f_03` | Well. That was embarrassing. |
-| `death_f_04` | I broke a nail. And everything else. |
-| `death_f_05` | Excuse me? I was not ready! |
-| `death_f_06` | Rude! I was posing! |
-| `death_f_07` | This outfit was brand new! |
-| `death_f_08` | Somebody hold my hearthstone. |
-| `death_f_09` | Down, but still fabulous! |
-| `death_f_10` | Tell them I let them win. |
+| `death_f_01` | Aww, did you just die? Cute. |
+| `death_f_02` | Wow. You made that look easy. For them. |
+| `death_f_03` | Was that your plan? Bold. |
+| `death_f_04` | Don't worry, sweetie. The spirit healer likes you. |
+| `death_f_05` | Lying down already? It's not even nap time. |
+| `death_f_06` | Try pressing your buttons next time. |
+| `death_f_07` | You fought bravely. Just kidding. |
+| `death_f_08` | Oh honey. No. |
+| `death_f_09` | They will be laughing about that one for weeks. |
+| `death_f_10` | Back to the graveyard, champ! |
 
 For example `DSD/Media/Custom/an_ally_has_been_slain.mp3`. The death lines' built-in voices are espeak-ng
 placeholders too.

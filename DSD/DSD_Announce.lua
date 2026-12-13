@@ -63,18 +63,18 @@ Announce.DEATH_LINES = {
   "Ouch! That one goes in the highlight reel!",
   "Revenge is now on the menu!",
 }
--- the same in a female voice: death_f_01 ... death_f_10
+-- a female voice teasing you about your death: death_f_01 ... death_f_10
 Announce.DEATH_LINES_F = {
-  "You have been slain, sweetie!",
-  "Oh no. Not the face!",
-  "Well. That was embarrassing.",
-  "I broke a nail. And everything else.",
-  "Excuse me? I was not ready!",
-  "Rude! I was posing!",
-  "This outfit was brand new!",
-  "Somebody hold my hearthstone.",
-  "Down, but still fabulous!",
-  "Tell them I let them win.",
+  "Aww, did you just die? Cute.",
+  "Wow. You made that look easy. For them.",
+  "Was that your plan? Bold.",
+  "Don't worry, sweetie. The spirit healer likes you.",
+  "Lying down already? It's not even nap time.",
+  "Try pressing your buttons next time.",
+  "You fought bravely. Just kidding.",
+  "Oh honey. No.",
+  "They will be laughing about that one for weeks.",
+  "Back to the graveyard, champ!",
 }
 for i = 1, #Announce.DEATH_LINES do SLOTS[string.format("death_%02d", i)] = { title = "SLAIN", tier = "death" } end
 for i = 1, #Announce.DEATH_LINES_F do SLOTS[string.format("death_f_%02d", i)] = { title = "SLAIN", tier = "death" } end
