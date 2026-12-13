@@ -286,6 +286,14 @@ check("wow mode plays game sounds", A.played[p0 + 1] == "soundkit:8959" and A.pl
   and A.played[p0 + 3] == "soundkit:8960", table.concat(A.played, " ", p0 + 1))
 A.DSDDB.settings.voiceMode = "voices"
 
+-- the game's Options > AddOns page
+check("options page registered", A.optionsCategory ~= nil and A.optionsPanel ~= nil)
+A.optionsPanel:Show()
+A.optionsPanel:GetScript("OnShow")(A.optionsPanel)
+check("options page built", A.optionsPanel.built == true)
+A.SlashCmdList.DSD("about")
+check("/dsd about opens it", A.openedCategory == 42)
+
 -- slash
 A.SlashCmdList.DSD("add Some Body")
 check("slash add", A.DSDDB.friends["some body"] ~= nil)

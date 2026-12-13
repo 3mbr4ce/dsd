@@ -16,4 +16,5 @@ DSD_Core.lua
 DSD_Sync.lua
 DSD_Announce.lua
 DSD_UI.lua
+DSD_Options.lua
 DSD.lua

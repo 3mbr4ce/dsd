@@ -12,6 +12,7 @@ local function help()
   UI.say("/dsd  open or close the dashboard")
   UI.say("/dsd add First Last  add a friend's character   ·   /dsd remove First Last")
   UI.say("/dsd friends  ·  /dsd fights  ·  /dsd settings  ·  /dsd sync")
+  UI.say("/dsd about  DSD's page in the game's Options > AddOns")
   UI.say("/dsd test  next pretend kill (announcer)   ·   /dsd sounds  play every voice line")
 end
 
@@ -32,6 +33,7 @@ SlashCmdList.DSD = function(msg)
     UI.show(true) UI.selectTab(cmd)
   elseif cmd == "sync" then
     DSD.Sync.forceAll() UI.say("Asking your friends for their kills and stats.")
+  elseif cmd == "about" or cmd == "options" then DSD.Options.open()
   elseif cmd == "test" then Announce.testNext()
   elseif cmd == "sounds" then Announce.testAll()
   elseif cmd == "debug" then DSD.debug = not DSD.debug UI.say("debug " .. (DSD.debug and "on" or "off"))
@@ -50,6 +52,7 @@ boot:SetScript("OnEvent", function(self, event, name)
     UI.applySettings()
     Core.start()
     DSD.Sync.start()
+    DSD.Options.register()
     -- first start: open the (empty) dashboard so the Add Friend button is right there
     if not DSDDB.welcomed then
       DSDDB.welcomed = true

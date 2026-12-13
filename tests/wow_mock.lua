@@ -144,6 +144,12 @@ function M.newClient(identity)
       if x.guid == guid then return x.class, x.class, x.race, x.race, 2, x.name, "" end
     end
   end
+  env.Settings = {
+    RegisterCanvasLayoutCategory = function(panel, name) env.optionsPanel = panel
+      return { GetID = function() return 42 end, name = name } end,
+    RegisterAddOnCategory = function(cat) env.optionsCategory = cat end,
+    OpenToCategory = function(id) env.openedCategory = id end,
+  }
   function env.PlaySound(id, ch) env.played[#env.played + 1] = "soundkit:" .. tostring(id) return true end
   function env.PlaySoundFile(file, ch) env.played[#env.played + 1] = file return true, 1 end
   env.C_DeathRecap = { GetRecapEvents = function() return env.recap end }

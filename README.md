@@ -56,6 +56,8 @@ your friends' characters. No guild needed. Type **`/dsd`**.
   buttons, gold text) and **Grudge** (blood red, bronze, parchment).
 * **Settings**: look, popup style and size, test buttons, volume (off / 25 / 50 / 75 / 100 %), sound
   channel, your own sound files, what to track, sharing, multi-kill window, minimap button.
+* **Options > AddOns page** in the game's settings: buttons that open DSD's settings or dashboard, About,
+  and links (GitHub, YouTube, Twitch, Linktree). `/dsd about` opens it.
 * **Minimap button**: left-click dashboard, right-click settings, drag to move.
 
 ## How detection works
@@ -162,6 +164,7 @@ your own files play at full level on the chosen channel, so use the game's volum
 | `/dsd add First Last` | add a friend (no name: your target) |
 | `/dsd remove First Last` | remove a friend |
 | `/dsd fights`, `/dsd friends`, `/dsd settings` | open that tab |
+| `/dsd about` | DSD's page in the game's Options > AddOns |
 | `/dsd sync` | ask every friend for what you missed |
 | `/dsd test` | the next kill of a pretend streak (try it a few times quickly) |
 | `/dsd sounds` | play every voice line |

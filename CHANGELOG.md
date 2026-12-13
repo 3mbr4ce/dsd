@@ -2,6 +2,7 @@
 
 ## 0.9 (2026-12-13)
 First release.
+* DSD page in the game's Options > AddOns: open DSD's settings or dashboard, About, links.
 * Plain-kill lines: "Well played. Not by them, though.", "GG. Easy game!", "Outstanding! Do it again!" (kill_01, 02, 06).
 * Every voice slot (47) checked: each has its recording and its three quieter copies.
 
