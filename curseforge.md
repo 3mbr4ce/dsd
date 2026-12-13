@@ -1,3 +1,5 @@
+[![YouTube](https://img.shields.io/badge/youtube-FF0000?logo=youtube)](https://www.youtube.com/@3mbr4ce) [![Ko-fi](https://img.shields.io/badge/ko--fi-FF5E5B?logo=kofi)](https://ko-fi.com/T1Y62C3ZJB) [![Linktree](https://img.shields.io/badge/linktree-43E55E?logo=linktree)](https://linktr.ee/3mbr4ce)
+
 ![DSD - Deal Some Death](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/logo.png)
 
 # DSD - Deal Some Death
