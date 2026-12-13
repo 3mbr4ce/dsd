@@ -218,6 +218,15 @@ end
 function Core.store(rec)
   if type(rec) ~= "table" or type(rec.id) ~= "string" or DSDDB.records[rec.id] then return false end
   DSDDB.records[rec.id] = rec
+  -- manual removals (kind X): only a character's own records, and in any order of arrival
+  if rec.kind == "X" and rec.ref then
+    local target = DSDDB.records[rec.ref]
+    if target and target.who == rec.who and target.kind ~= "X" then target.removed = rec.id end
+  elseif rec.kind ~= "X" then
+    for _, x in pairs(DSDDB.records) do
+      if x.kind == "X" and x.ref == rec.id and x.who == rec.who then rec.removed = x.id end
+    end
+  end
   if rec.kind == "K" and rec.st and rec.who then
     if (rec.st or 0) > (DSDDB.best[rec.who] or 0) then DSDDB.best[rec.who] = rec.st end
   end
@@ -229,6 +238,9 @@ end
 -- own time, so a record lands on the same day for everyone in the same time zone.
 ----------------------------------------------------------------------------------------------------
 
+-- a record that counts: not a removal entry and not removed
+function Core.live(r) return r.kind ~= "X" and not r.removed end
+
 function Core.dayKey(t) return date("%Y-%m-%d", t or time()) end
 function Core.today() return Core.dayKey(time()) end
 
@@ -237,7 +249,7 @@ function Core.today() return Core.dayKey(time()) end
 function Core.firstBlood(day)
   local best
   for _, r in pairs(DSDDB.records) do
-    if r.kind == "K" and r.t and Core.dayKey(r.t) == day then
+    if r.kind == "K" and r.t and not r.removed and Core.dayKey(r.t) == day then
       if not best or r.t < best.t or (r.t == best.t and r.id < best.id) then best = r end
     end
   end
@@ -247,7 +259,7 @@ end
 -- every day that has records, newest first (today always included)
 function Core.days()
   local set, out = { [Core.today()] = true }, {}
-  for _, r in pairs(DSDDB.records) do if r.t then set[Core.dayKey(r.t)] = true end end
+  for _, r in pairs(DSDDB.records) do if r.t and Core.live(r) then set[Core.dayKey(r.t)] = true end end
   for d in pairs(set) do out[#out + 1] = d end
   table.sort(out, function(a, b) return a > b end)
   return out
@@ -259,7 +271,7 @@ function Core.kda(day)
   local out = {}
   for _, r in pairs(DSDDB.records) do
     local who = r.who
-    if who and (not day or (r.t and Core.dayKey(r.t) == day)) then
+    if who and Core.live(r) and (not day or (r.t and Core.dayKey(r.t) == day)) then
       local s = out[who] or { k = 0, d = 0, a = 0, rumbles = 0, best = 0 }
       out[who] = s
       if r.kind == "K" then s.k = s.k + 1 elseif r.kind == "D" then s.d = s.d + 1 elseif r.kind == "A" then s.a = s.a + 1 end
@@ -280,7 +292,7 @@ function Core.currentStreaks()
   local today, out, last = Core.today(), {}, {}
   local recs = {}
   for _, r in pairs(DSDDB.records) do
-    if r.t and Core.dayKey(r.t) == today and (r.kind == "K" or r.kind == "D") then recs[#recs + 1] = r end
+    if r.t and not r.removed and Core.dayKey(r.t) == today and (r.kind == "K" or r.kind == "D") then recs[#recs + 1] = r end
   end
   table.sort(recs, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.id < b.id end)
   for _, r in ipairs(recs) do
@@ -306,6 +318,7 @@ function Core.highlights()
   end
   local kills, hunted, nemesis = {}, {}, {}
   for _, r in pairs(DSDDB.records) do
+   if Core.live(r) then
     local isToday = r.t and Core.dayKey(r.t) == today
     local size = 1 + #(r.allies or {}) + math.max(#(r.enemies or {}), 1)
     if r.rumble and r.kind ~= "A" then
@@ -330,6 +343,7 @@ function Core.highlights()
       nemesis[r.foe] = nemesis[r.foe] or { name = r.foe, c = r.fc, n = 0 }
       nemesis[r.foe].n = nemesis[r.foe].n + 1
     end
+   end
   end
   for who, n in pairs(kills) do h.killers[#h.killers + 1] = { who = who, n = n } end
   for _, x in pairs(hunted) do h.hunted[#h.hunted + 1] = x end
@@ -339,11 +353,18 @@ function Core.highlights()
   return h
 end
 
--- every record, newest first; filter(rec) -> bool
-function Core.records(filter)
+-- manual changes, newest first: records added by hand and removals (for the Highlights log)
+function Core.manualLog(n)
+  local out = Core.records(function(r) return r.man or r.kind == "X" end, true)
+  while n and #out > n do table.remove(out) end
+  return out
+end
+
+-- every record that counts, newest first; filter(rec) -> bool. all: also removed records and removal entries
+function Core.records(filter, all)
   local out = {}
   for _, r in pairs(DSDDB.records) do
-    if not filter or filter(r) then out[#out + 1] = r end
+    if (all or Core.live(r)) and (not filter or filter(r)) then out[#out + 1] = r end
   end
   table.sort(out, function(a, b)
     if (a.t or 0) ~= (b.t or 0) then return (a.t or 0) > (b.t or 0) end
@@ -560,13 +581,53 @@ local function victimOf(guid)
   return { name = name, class = Str(classFile) or (s and s.class), race = Str(raceFile) or (s and s.race), level = level }
 end
 
-function Core.newRecord(kind, foe, extra)
+local function nextId()
   local me = Core.me()
   local n = (DSDDB.seq[me] or 0) + 1
   -- never reuse a number a friend already holds for us (a reinstalled addon starts at 0)
   local held = Core.maxSeq()[me] or 0
   if n <= held then n = held + 1 end
   DSDDB.seq[me] = n
+  return me, n
+end
+
+-- a kill, death or assist you add by hand (tracking missed it). Marked manual everywhere and shared like any
+-- record; no announcer, and it does not touch your live streak.
+function Core.addManual(kind, foeName, foeClass, foeLevel)
+  if DSD.Demo and DSD.Demo.swapped then return nil, "Demo mode is on. Switch it off first." end
+  if not ({ K = 1, D = 1, A = 1 })[kind] then return nil, "Pick kill, death or assist." end
+  foeName = Core.short(foeName)
+  if not foeName then return nil, "Type the enemy player's name (First Last)." end
+  foeName = foeName:gsub("(%S)(%S*)", function(a, b) return a:upper() .. b:lower() end)
+  local me, n = nextId()
+  local z, sub = zone()
+  local rec = { id = me .. "-" .. n, who = me, kind = kind, t = time(), z = z, sub = sub, man = true,
+    foe = foeName, fc = foeClass, fl = foeLevel, allies = {}, enemies = { foeName }, info = {} }
+  if foeClass or foeLevel then rec.info[foeName] = { c = foeClass, l = foeLevel } end
+  Core.store(rec)
+  Core.changed()
+  if DSD.Sync then DSD.Sync.broadcast(rec) end
+  return rec
+end
+
+-- take back one of your own records: a removal entry (kind X) that everyone gets, and the record stops counting
+function Core.removeManual(id)
+  if DSD.Demo and DSD.Demo.swapped then return nil, "Demo mode is on. Switch it off first." end
+  local target = DSDDB.records[id]
+  local me = Core.me()
+  if not target or target.who ~= me or target.kind == "X" then return nil, "You can only remove your own records." end
+  if target.removed then return nil, "Already removed." end
+  local _, n = nextId()
+  local rec = { id = me .. "-" .. n, who = me, kind = "X", t = time(), ref = id, refKind = target.kind,
+    foe = target.foe, fc = target.fc, allies = {}, enemies = {} }
+  Core.store(rec)
+  Core.changed()
+  if DSD.Sync then DSD.Sync.broadcast(rec) end
+  return rec
+end
+
+function Core.newRecord(kind, foe, extra)
+  local me, n = nextId()
   local z, sub = zone()
   local allies, enemies, info = Core.snapshot(foe and foe.name)
   if foe and foe.name then info[foe.name] = { c = foe.class, l = foe.level } end

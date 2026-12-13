@@ -3,6 +3,9 @@
 ## 0.9.2 (2026-12-13)
 * Demo mode: a small toggle in the settings (or `/dsd demo`) shows made-up friends, fights and stats in every
   view. Display only: real data stays untouched, keeps being tracked and shared, and nothing made up is sent or saved.
+* Manual entries: Settings > "Add or remove a kill by hand" adds a kill, death or assist DSD missed, or removes
+  one of your own. Manual records sync like any other, are marked with * in Fights, and every manual add or
+  removal shows for everyone under Highlights > Manual changes. Friends need 0.9.2 to see removals.
 
 ## 0.9.1 (2026-12-13)
 * Fight details: allies and enemies around are listed one per line in class colour, with level and class.

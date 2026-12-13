@@ -146,6 +146,7 @@ function UI.create()
   UI.buildFriends()
   UI.buildSettings()
   UI.buildAddFriend()
+  UI.buildManual()
   UI.buildCalendar()
 
   Style.onSkinChanged(layout)
@@ -305,7 +306,7 @@ function UI.buildCalendar()
     local last = date("*t", time({ year = c.year, month = c.month + 1, day = 0, hour = 12 })).day
     local kills = {}
     for _, r in pairs(DSDDB.records) do
-      if r.kind == "K" and r.t then local d = Core.dayKey(r.t) kills[d] = (kills[d] or 0) + 1 end
+      if r.kind == "K" and r.t and not r.removed then local d = Core.dayKey(r.t) kills[d] = (kills[d] or 0) + 1 end
     end
     local today = Core.today()
     for i, b in ipairs(c.cells) do
@@ -516,7 +517,7 @@ function UI.buildFights()
       c[1]:SetText(UI.ago(r.t))
       c[2]:SetText(r.who or "?")
       local fb = r.kind == "K" and r.t and Core.firstBlood(Core.dayKey(r.t))
-      c[3]:SetText((fb and fb.id == r.id) and "FIRST" or (KIND[r.kind] or r.kind))
+      c[3]:SetText(((fb and fb.id == r.id) and "FIRST" or (KIND[r.kind] or r.kind)) .. (r.man and "*" or ""))
       Style.setColor(c[3], KIND_COLOR[r.kind] or "textPri")
       c[4]:SetText(Announce.classColored(r.foe or "?", r.fc))
       c[5]:SetText(r.rumble and string.format("|cfffcd34d%dv%d|r", 1 + #(r.allies or {}), #(r.enemies or {})) or "1v1")
@@ -527,6 +528,9 @@ function UI.buildFights()
   lst:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -28)
   lst:SetWidth(440)
   lst:SetEmptyText("No world PvP yet. Kills, deaths and assists out in the world land here.")
+  local star = Style.text(p, 9.5, "textMuted")
+  star:SetPoint("TOPLEFT", lst, "BOTTOMLEFT", 0, -4)
+  star:SetText("* added by hand (manual entry)")
 
   -- detail
   local d = Style.panel("Frame", nil, p, "card")
@@ -594,6 +598,10 @@ function UI.buildFights()
     local info = r.info or {}
     if r.foe and not info[r.foe] and (r.fc or r.fl) then info[r.foe] = { c = r.fc, l = r.fl } end
     lines[#lines + 1] = roster(#enemies > 0 and enemies or { r.foe or "?" }, info)
+    if r.man then
+      lines[#lines + 1] = ""
+      lines[#lines + 1] = "|cfffcd34dManual entry: " .. r.who .. " added this by hand.|r"
+    end
     if r.via then
       lines[#lines + 1] = ""
       lines[#lines + 1] = "|cff64748bReceived from " .. r.via .. " (relayed)|r"
@@ -642,7 +650,7 @@ function UI.buildHighlights()
     return b
   end
 
-  local W, GAP, H = 362, 8, 104
+  local W, GAP, H = 362, 8, 86
   local fb = box("FIRST BLOOD TODAY", "redText", 0, 0, W * 2 + GAP, 62)
   local boxes = {
     streaks = box("ON A KILL STREAK NOW", "amberText", 0, -70, W, H),
@@ -651,6 +659,7 @@ function UI.buildHighlights()
     longest = box("LONGEST KILL STREAK", "amberText", W + GAP, -70 - (H + GAP), W, H),
     hunted = box("MOST HUNTED ENEMY", "emeraldTxt", 0, -70 - 2 * (H + GAP), W, H),
     nemesis = box("NEMESIS (KILLED US MOST)", "redText", W + GAP, -70 - 2 * (H + GAP), W, H),
+    manual = box("MANUAL CHANGES (ADDED OR REMOVED BY HAND)", "amberText", 0, -70 - 3 * (H + GAP), W * 2 + GAP, 76),
   }
 
   local function who(name)
@@ -707,7 +716,165 @@ function UI.buildHighlights()
     lines = top(h.nemesis, function(i, x)
       return i .. ". " .. Announce.classColored(x.name, x.c) .. "  " .. muted("killed us " .. x.n .. "x") end)
     boxes.nemesis.body:SetText(#lines > 0 and table.concat(lines, "\n") or muted("Nobody has killed us. Yet."))
+
+    lines = {}
+    for _, r in ipairs(Core.manualLog(4)) do lines[#lines + 1] = UI.manualText(r) end
+    boxes.manual.body:SetText(#lines > 0 and table.concat(lines, "\n")
+      or muted("No manual changes. Kills, deaths and assists added or removed by hand show up here for everyone."))
   end
+end
+
+-- "Kara Stone added a kill on Grim Tusk by hand  ·  12 min ago" / "... removed a death (Velka Ashborn)"
+local KIND_WORD = { K = "kill", D = "death", A = "assist" }
+function UI.manualText(r)
+  local who = Announce.classColored(r.who, (DSDDB.chars[r.who] or {}).class)
+  local foe = Announce.classColored(r.foe or "?", r.fc)
+  local when = "|cff94a3b8  ·  " .. UI.ago(r.t) .. "|r"
+  if r.kind == "X" then
+    local target = DSDDB.records[r.ref or ""]
+    local kind = KIND_WORD[r.refKind or (target and target.kind) or ""] or "record"
+    local of = target and target.t and (", from " .. UI.ago(target.t)) or ""
+    return who .. " |cfff87171removed|r a " .. kind .. " (" .. foe .. of .. ")" .. when
+  end
+  local verb = r.kind == "K" and " on " or r.kind == "A" and " on " or " to "
+  return who .. " |cff34d399added|r a " .. (KIND_WORD[r.kind] or "record") .. verb .. foe .. when
+end
+
+-- the manual entry panel (Settings > Manual entry): add a missed kill / death / assist, or remove one of yours
+function UI.buildManual()
+  local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+  local p = Style.panel("Frame", "DSDManual", ui.frame, "app", template)
+  p:SetSize(460, 380)
+  p:SetPoint("TOP", ui.frame, "TOP", 0, -60)
+  p:SetFrameLevel(ui.frame:GetFrameLevel() + 40)
+  p:EnableMouse(true)
+  p:Hide()
+  ui.manual = p
+  local t = Style.text(p, 14, "amberText")
+  t:SetPoint("TOPLEFT", p, "TOPLEFT", 16, -16)
+  t:SetText("Manual entry")
+  local close = UI.button(p, 24, 22, nil, "dangerHover")
+  close:SetLabel("X")
+  close:SetPoint("TOPRIGHT", p, "TOPRIGHT", -14, -14)
+  close:SetScript("OnClick", function() p:Hide() end)
+  local s = Style.text(p, 10, "textMuted")
+  s:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -4)
+  s:SetPoint("RIGHT", p, "RIGHT", -16, 0)
+  s:SetJustifyH("LEFT")
+  s:SetText("For a kill, death or assist DSD missed, or one it got wrong. Everything you add or remove here is "
+    .. "marked as manual and shown to all your friends in Highlights. You can only change your own records.")
+
+  local kind = "K"
+  local kinds = UI.tabBar(p, { { key = "Kill", value = "K" }, { key = "Death", value = "D" },
+    { key = "Assist", value = "A" } }, 80, 22, function(v) kind = v end)
+  kinds:SetPoint("TOPLEFT", p, "TOPLEFT", 16, -74)
+  kinds:Select("K")
+  local eb = Style.panel("EditBox", nil, p, "track")
+  eb.noOpacity = true
+  Style.applyPanel(eb)
+  eb:SetPoint("TOPLEFT", p, "TOPLEFT", 16, -104)
+  eb:SetSize(300, 24)
+  eb:SetAutoFocus(false)
+  eb:SetMaxLetters(48)
+  eb:SetTextInsets(6, 6, 0, 0)
+  eb:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 12, "")
+  eb:SetTextColor(1, 1, 1, 1)
+  local add = UI.button(p, 110, 24, "Add", "emerald")
+  add:SetPoint("LEFT", eb, "RIGHT", 8, 0)
+  local hint = Style.text(p, 10, "textMuted")
+  hint:SetPoint("TOPLEFT", eb, "BOTTOMLEFT", 0, -4)
+  hint:SetText("Enemy player (First Last). Target them and the name, class and level are filled in.")
+  local msg = Style.text(p, 10, "amberText")
+  msg:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -4)
+  msg:SetPoint("RIGHT", p, "RIGHT", -16, 0)
+  msg:SetJustifyH("LEFT")
+
+  local cap = UI.label(p, "YOUR RECENT RECORDS", 10, "amberText")
+  cap:SetPoint("TOPLEFT", p, "TOPLEFT", 16, -178)
+  local rows = {}
+  for i = 1, 7 do
+    local row = CreateFrame("Frame", nil, p)
+    row:SetSize(428, 22)
+    row:SetPoint("TOPLEFT", p, "TOPLEFT", 16, -194 - (i - 1) * 24)
+    row.text = Style.text(row, 11, "textPri")
+    row.text:SetPoint("LEFT", row, "LEFT", 0, 0)
+    row.text:SetWidth(330)
+    row.text:SetJustifyH("LEFT")
+    if row.text.SetWordWrap then row.text:SetWordWrap(false) end
+    row.remove = UI.button(row, 86, 20, "Remove", "dangerHover")
+    row.remove:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+    row.remove:SetScript("OnClick", function(self)
+      local r = row.item
+      if not r then return end
+      local now = GetTime()
+      if self.armedAt and now - self.armedAt < 4 then
+        self.armedAt = nil
+        self:SetLabel("Remove")
+        local ok, why = Core.removeManual(r.id)
+        msg:SetText(ok and ("Removed. Your friends see it in Highlights.") or why)
+        p.refresh()
+      else
+        self.armedAt = now
+        self:SetLabel("Sure?")
+      end
+    end)
+    rows[i] = row
+  end
+
+  local target = {}
+  local function doAdd()
+    local name = eb:GetText()
+    local same = target.name and Core.short(name) and Core.short(name):lower() == target.name:lower()
+    local rec, why = Core.addManual(kind, name, same and target.class or nil, same and target.level or nil)
+    if rec then
+      msg:SetText("Added: " .. UI.manualText(rec))
+      eb:SetText("")
+      eb:ClearFocus()
+      p.refresh()
+    else
+      msg:SetText(why)
+    end
+  end
+  add:SetScript("OnClick", doAdd)
+  eb:SetScript("OnEnterPressed", doAdd)
+  eb:SetScript("OnEscapePressed", function() eb:ClearFocus() end)
+  p:SetScript("OnHide", function() eb:ClearFocus() end)
+
+  function p.refresh()
+    local me = Core.me()
+    local mine = Core.records(function(r) return r.who == me end)
+    for i, row in ipairs(rows) do
+      local r = mine[i]
+      row.item = r
+      if r then
+        row.text:SetText((KIND[r.kind] or r.kind) .. (r.man and "*" or "") .. "  " .. Announce.classColored(r.foe or "?", r.fc)
+          .. "|cff94a3b8  ·  " .. UI.ago(r.t) .. (r.z and ("  ·  " .. r.z) or "") .. "|r")
+        row.remove.armedAt = nil
+        row.remove:SetLabel("Remove")
+        row:Show()
+      else
+        row:Hide()
+      end
+    end
+  end
+  function p.open()
+    target = {}
+    local name = Core.unitName("target")
+    if name and Core.call(UnitIsPlayer, "target") and Core.call(UnitIsEnemy, "player", "target") then
+      local _, classFile = Core.call(UnitClass, "target")
+      target = { name = name, class = Core.Str(classFile), level = Core.Num(Core.call(UnitLevel, "target")) }
+    end
+    eb:SetText(target.name or "")
+    msg:SetText("")
+    p.refresh()
+    p:Show()
+  end
+end
+
+function UI.openManual()
+  UI.show(true)
+  if DSD.Demo and DSD.Demo.on then UI.say("Demo mode is on: switch it off first.") return end
+  ui.manual.open()
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -935,6 +1102,10 @@ function UI.buildSettings()
   note:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -354)
   note:SetWidth(340)
   note:SetJustifyH("LEFT")
+  local manual = UI.button(col1, 200, 22, "Add or remove a kill by hand", "slate")
+  manual:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -404)
+  manual:SetTooltip("For a kill, death or assist DSD missed. Manual changes are marked and shown to all your friends in Highlights.")
+  manual:SetScript("OnClick", function() UI.openManual() end)
   note:SetText("First blood: the first kill of the day in your friend group. Streaks: kills without dying, 3 to 10 in "
     .. "order, then a random streak call for every kill after 10. Any death ends the streak.")
 

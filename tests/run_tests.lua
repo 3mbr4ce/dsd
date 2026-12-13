@@ -292,6 +292,43 @@ check("2 s popup gone after 2.5 s", not A.DSDPopup:IsShown())
 A.DSDDB.settings.popupDuration = 2.5
 check("popups ran", true)
 
+-- manual entries: add a missed kill, remove one of yours; shared and marked for everyone
+do
+  local kBefore = a.Core.kda()["Ember Brace"].k
+  local rec = a.Core.addManual("K", "missed foe", "HUNTER", 33)
+  check("manual: added", rec and rec.man and rec.foe == "Missed Foe" and rec.kind == "K")
+  M.advance(2)
+  check("manual: counts", a.Core.kda()["Ember Brace"].k == kBefore + 1)
+  local rb = B.DSDDB.records[rec.id]
+  check("manual: synced with its mark", rb and rb.man == true and rb.foe == "Missed Foe")
+  check("manual: in B's log", b.Core.manualLog(4)[1] and b.Core.manualLog(4)[1].id == rec.id)
+  -- remove an older real kill of A
+  local old = A.DSDDB.records["Ember Brace-2"]
+  local x = a.Core.removeManual(old.id)
+  check("manual: removal entry", x and x.kind == "X" and x.ref == old.id)
+  M.advance(2)
+  check("manual: removed record stops counting", a.Core.kda()["Ember Brace"].k == kBefore and old.removed == x.id)
+  check("manual: removal synced", B.DSDDB.records["Ember Brace-2"].removed == x.id and b.Core.kda()["Ember Brace"].k == kBefore)
+  check("manual: removal in B's log", b.Core.manualLog(4)[1].kind == "X")
+  check("manual: removal text", b.UI.manualText(b.Core.manualLog(4)[1]):find("removed", 1, true) ~= nil)
+  check("manual: cannot remove a friend's record", not a.Core.removeManual("Kara Stone-1"))
+  check("manual: cannot remove twice", not a.Core.removeManual(old.id))
+  -- a removal that arrives before its record still applies
+  local orphan = { id = "Kara Stone-900", who = "Kara Stone", kind = "X", ref = "Kara Stone-899", t = 1 }
+  a.Core.store(orphan)
+  a.Core.store({ id = "Kara Stone-899", who = "Kara Stone", kind = "K", t = 1, foe = "Late Foe" })
+  check("manual: removal before record", A.DSDDB.records["Kara Stone-899"].removed == "Kara Stone-900")
+  -- a stranger cannot remove someone else's record
+  a.Core.store({ id = "Kara Stone-901", who = "Kara Stone", kind = "X", ref = "Ember Brace-3", t = 1 })
+  check("manual: removals only by the owner", not A.DSDDB.records["Ember Brace-3"].removed)
+  -- catch-up: Q answers include removal entries
+  local msg = a.Sync.recordMsg(x)
+  check("manual: removal message has its target", msg:find("Ember Brace-2", 1, true) ~= nil)
+  a.UI.openManual()
+  check("manual panel opens", A.DSDManual:IsShown())
+  a.UI.selectTab("highlights") a.UI.selectTab("fights")
+end
+
 -- demo mode: made-up data on screen, real data untouched, still tracked and shared, never sent
 do
   local realRecords, realFriends = A.DSDDB.records, A.DSDDB.friends

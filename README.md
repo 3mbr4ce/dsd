@@ -32,8 +32,8 @@ your friends' characters. No guild needed. Type **`/dsd`**.
   the friendly players who were fighting beside you and the enemy players around (each in class colour with
   level and class), the streak at that kill, and who relayed it to you.
 * **Highlights**: today's first blood, who is on a kill streak right now, the biggest rumble (today and all
-  time), today's top killers, the longest kill streak and best multi-kill, the enemy your group kills most and
-  your nemesis, the enemy that kills your group most.
+  time), today's top killers, the longest kill streak and best multi-kill, the enemy your group kills most,
+  your nemesis (the enemy that kills your group most) and every manual change.
 * **Announcer** (your own kills):
   * Multi-kills, kills within 18 seconds of each other (adjustable): Double Kill, Triple Kill, Ultra Kill,
     Rampage (5 and every further rapid kill).
@@ -63,6 +63,11 @@ your friends' characters. No guild needed. Type **`/dsd`**.
   channel, your own sound files, what to track, sharing, multi-kill window, minimap button.
 * **Options > AddOns page** in the game's settings: buttons that open DSD's settings or dashboard, About,
   and links (Linktree and the GitHub pages of DSD, DWD and AWA). `/dsd about` opens it.
+* **Manual entries**: Settings > **Add or remove a kill by hand**. Add a kill, death or assist DSD missed (target
+  the enemy and the name, class and level are filled in), or remove one of your own records. You can only change
+  your own records. Manual records are shared like any other and marked with **\*** in Fights; every manual
+  add or removal is listed for the whole group under **Highlights > Manual changes**, so nobody can quietly pad
+  their stats. Friends need 0.9.2 or later to see removals.
 * **Demo mode** (small toggle at the bottom of the settings, or `/dsd demo`): fills every view with made-up
   friends, fights and stats so you can see DSD populated, for example for screenshots. Display only: your real
   data is kept aside, still tracked and shared, never overwritten, and nothing made up is ever sent or saved.

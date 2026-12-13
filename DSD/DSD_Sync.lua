@@ -131,16 +131,20 @@ end
 function Sync.recordMsg(r)
   local head = table.concat({ "R", r.id, r.kind, r.t or 0, clean(r.foe, 30), r.fc or "", r.fl or "", r.fr or "",
     clean(r.z, 30), r.rumble and "1" or "", r.st or "", r.mk or "", clean(r.by, 30) }, "~")
-  local room = 245 - #head
+  -- after the lists: manual flag, removed record id, its kind (older versions ignore these fields)
+  local tail = "~" .. (r.man and "1" or "") .. "~" .. (r.ref or "") .. "~" .. (r.refKind or "")
+  if tail == "~~~" then tail = "" end
+  local room = 245 - #head - #tail
   local allies = list(r.allies, math.floor(room / 2), r.info)
   local enemies = list(r.enemies, room - #allies - 2, r.info)
-  return head .. "~" .. allies .. "~" .. enemies
+  return head .. "~" .. allies .. "~" .. enemies .. tail
 end
 
 local function parseRecord(p, sender)
   local id = p[2]
   local who, n = Core.splitId(id)
-  if not who or not n or not ({ K = 1, D = 1, A = 1 })[p[3]] then return nil end
+  if not who or not n or not ({ K = 1, D = 1, A = 1, X = 1 })[p[3]] then return nil end
+  if p[3] == "X" and (p[17] or "") == "" then return nil end
   local info = {}
   local function split(s)
     local t = {}
@@ -163,6 +167,11 @@ local function parseRecord(p, sender)
     via = sender ~= who and sender or nil,
   }
   rec.info = info
+  rec.man = p[16] == "1" or nil
+  if p[3] == "X" then
+    rec.ref = p[17]
+    rec.refKind = ({ K = "K", D = "D", A = "A" })[p[18] or ""]
+  end
   return rec
 end
 
@@ -206,7 +215,7 @@ local function onMessage(text, sender)
   elseif kind == "Q" then
     local who, after = p[2], tonumber(p[3]) or 0
     local function seq(r) local _, n = Core.splitId(r.id) return n or 0 end
-    local recs = Core.records(function(r) return r.who == who and seq(r) > after end)
+    local recs = Core.records(function(r) return r.who == who and seq(r) > after end, true)
     table.sort(recs, function(a, b) return seq(a) < seq(b) end)
     for i = 1, math.min(#recs, MAX_ANSWER) do Sync.send(Sync.recordMsg(recs[i]), f.name) end
   elseif kind == "R" then
@@ -214,7 +223,7 @@ local function onMessage(text, sender)
     if r and Core.store(r) then
       Core.changed()
       -- live: the friend's own kill, just now
-      if r.who == f.name and r.t and math.abs(time() - r.t) < 120 and DSD.Announce then
+      if r.who == f.name and not r.man and r.kind ~= "X" and r.t and math.abs(time() - r.t) < 120 and DSD.Announce then
         DSD.Announce.friendEvent(r)
       end
     end
