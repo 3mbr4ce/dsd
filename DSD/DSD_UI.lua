@@ -846,8 +846,11 @@ function UI.buildSettings()
   widgets.custom = UI.checkbox(col2, "Use my own sound files (Media\\Custom)", function(v) s().customSounds = v end)
   widgets.custom:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -126)
   widgets.custom.label:SetWidth(320)
-  widgets.deathVoice = UI.checkbox(col2, "Funny voice line when I die in PvP", function(v) s().deathVoice = v end)
-  widgets.deathVoice:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -146)
+  local dcCap = UI.label(col2, "Death calls", 11, "textSec")
+  dcCap:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -148)
+  widgets.deathCalls = UI.tabBar(col2, { { key = "Off", value = "off" }, { key = "Male", value = "male" },
+    { key = "Female", value = "female" }, { key = "Mixed", value = "mixed" } }, 58, 18, function(v) s().deathCalls = v end)
+  widgets.deathCalls:SetPoint("TOPLEFT", col2, "TOPLEFT", 82, -146)
   local testAll = UI.button(col2, 130, 22, "Play all sounds", "slate")
   testAll:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -168)
   local testDeath = UI.button(col2, 110, 22, "Test death", "slate")
@@ -906,7 +909,7 @@ function UI.buildSettings()
     widgets.volume:SetValueQuiet(st.volume or 100)
     widgets.channel:Select(st.channel or "Master")
     widgets.custom:SetChecked(st.customSounds)
-    widgets.deathVoice:SetChecked(st.deathVoice)
+    widgets.deathCalls:Select(st.deathCalls or "mixed")
     for _, c in ipairs(checks) do widgets[c[1]]:SetChecked(st[c[1]]) end
   end
 end

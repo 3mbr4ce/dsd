@@ -126,7 +126,14 @@ M.advance(2)
 local deaths = a.Core.records(function(x) return x.kind == "D" end)
 check("death recorded", #deaths == 1 and deaths[1].foe == "Grim Tusk")
 check("streak reset", a.Core.run.streak == 0)
-check("a funny death line played", table.concat(A.played, " "):find("death_%d%d%.ogg") ~= nil)
+check("a funny death line played", table.concat(A.played, " "):find("death_[f_]*%d%d%.ogg") ~= nil)
+A.DSDDB.settings.deathCalls = "female"
+check("female set", (a.Announce.deathLine()):find("^death_f_") ~= nil)
+A.DSDDB.settings.deathCalls = "male"
+check("male set", (a.Announce.deathLine()):find("^death_%d") ~= nil)
+A.DSDDB.settings.deathCalls = "off"
+check("death calls off", a.Announce.deathLine() == nil)
+A.DSDDB.settings.deathCalls = "mixed"
 check("B heard an ally has been slain", table.concat(B.played, " "):find("an_ally_has_been_slain", 1, true))
 check("KDA", a.Core.kda()["Ember Brace"].k == 13 and a.Core.kda()["Ember Brace"].d == 1)
 

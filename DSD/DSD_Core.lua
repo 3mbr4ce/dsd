@@ -104,7 +104,7 @@ Core.DEFAULTS = {
   friendPopups = true,
   friendSounds = true,      -- "an ally / an enemy has been slain" for friends' deaths and kills
   sync = true,
-  deathVoice = true,        -- a random funny line (death_01..10) when you die in world PvP
+  deathCalls = "mixed",     -- death calls when you die in world PvP: male (death_01..10), female (death_f_..), mixed, off
   multiWindow = 18,
   minimap = true,
   minimapAngle = 200,
@@ -116,6 +116,8 @@ function Core.initDB()
   local db = DSDDB
   db.v = 1
   if type(db.settings) ~= "table" then db.settings = {} end
+  if db.settings.deathVoice == false and db.settings.deathCalls == nil then db.settings.deathCalls = "off" end
+  db.settings.deathVoice = nil
   for k, v in pairs(Core.DEFAULTS) do
     if db.settings[k] == nil then db.settings[k] = v end
   end

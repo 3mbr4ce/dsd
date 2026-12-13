@@ -63,11 +63,27 @@ Announce.DEATH_LINES = {
   "Ouch! That one goes in the highlight reel!",
   "Revenge is now on the menu!",
 }
+-- the same in a female voice: death_f_01 ... death_f_10
+Announce.DEATH_LINES_F = {
+  "You have been slain, sweetie!",
+  "Oh no. Not the face!",
+  "Well. That was embarrassing.",
+  "I broke a nail. And everything else.",
+  "Excuse me? I was not ready!",
+  "Rude! I was posing!",
+  "This outfit was brand new!",
+  "Somebody hold my hearthstone.",
+  "Down, but still fabulous!",
+  "Tell them I let them win.",
+}
 for i = 1, #Announce.DEATH_LINES do SLOTS[string.format("death_%02d", i)] = { title = "SLAIN", tier = "death" } end
+for i = 1, #Announce.DEATH_LINES_F do SLOTS[string.format("death_f_%02d", i)] = { title = "SLAIN", tier = "death" } end
 Announce.SLOTS = SLOTS
 Announce.SLOT_ORDER = { "first_blood", "double_kill", "triple_kill", "ultra_kill", "rampage", "killing_spree",
   "dominating", "mega_kill", "unstoppable", "wicked_sick", "monster_kill", "godlike", "holy_shit", "kill", "an_enemy_has_been_slain", "an_ally_has_been_slain",
-  "death_01", "death_02", "death_03", "death_04", "death_05", "death_06", "death_07", "death_08", "death_09", "death_10" }
+  "death_01", "death_02", "death_03", "death_04", "death_05", "death_06", "death_07", "death_08", "death_09", "death_10",
+  "death_f_01", "death_f_02", "death_f_03", "death_f_04", "death_f_05", "death_f_06", "death_f_07", "death_f_08",
+  "death_f_09", "death_f_10" }
 
 ----------------------------------------------------------------------------------------------------
 -- Sound
@@ -448,18 +464,27 @@ function Announce.assist(rec)
 end
 
 local lastDeathLine
+-- which set: Core.S().deathCalls = "male" | "female" | "mixed" | "off"
 function Announce.deathLine()
-  local n = #Announce.DEATH_LINES
-  local i = math.random(1, n)
-  if i == lastDeathLine and n > 1 then i = i % n + 1 end    -- never the same line twice in a row
-  lastDeathLine = i
-  return string.format("death_%02d", i), Announce.DEATH_LINES[i]
+  local set = Core.S().deathCalls or "mixed"
+  local pool = {}
+  if set == "male" or set == "mixed" then
+    for i, l in ipairs(Announce.DEATH_LINES) do pool[#pool + 1] = { string.format("death_%02d", i), l } end
+  end
+  if set == "female" or set == "mixed" then
+    for i, l in ipairs(Announce.DEATH_LINES_F) do pool[#pool + 1] = { string.format("death_f_%02d", i), l } end
+  end
+  if #pool == 0 then return nil end
+  local i = math.random(1, #pool)
+  if pool[i][1] == lastDeathLine and #pool > 1 then i = i % #pool + 1 end   -- never the same line twice in a row
+  lastDeathLine = pool[i][1]
+  return pool[i][1], pool[i][2]
 end
 
 function Announce.death(rec)
   local ended = Core.run.ended or 0
   local voice, line
-  if Core.S().deathVoice then voice, line = Announce.deathLine() end
+  voice, line = Announce.deathLine()
   -- a short line is the title itself; a long one goes under it
   local title, quote = "YOU HAVE BEEN SLAIN!", nil
   if line and #line <= 26 then title = line:upper() elseif line then quote = "\"" .. line .. "\"" end
