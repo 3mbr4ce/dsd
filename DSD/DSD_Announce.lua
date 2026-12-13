@@ -119,11 +119,39 @@ local function play(file, ch)
   return ok and willPlay and true or false
 end
 
+-- "WoW sounds" mode (Core.S().voiceMode == "wow"): no voice lines at all, the game's own sounds instead, by
+-- what happened. SOUNDKIT ids from the client (names first, the number if the name is missing).
+local GAME_SOUNDS = {
+  firstBlood = { "RAID_WARNING", 8959 },          -- the raid warning horn
+  multi      = { "PVP_THROUGH_QUEUE", 8459 },     -- the battleground "ready" fanfare
+  streak     = { "LEVELUPSOUND", 888 },           -- the level-up chime
+  kill       = { "IG_QUEST_LIST_COMPLETE", 878 }, -- quest complete
+  allyDown   = { "ALARM_CLOCK_WARNING_3", 12867 },-- alarm bell
+  death      = { "READY_CHECK", 8960 },           -- ready check (time to run back)
+}
+local CATEGORY = {
+  first_blood = "firstBlood", double_kill = "multi", triple_kill = "multi", ultra_kill = "multi", rampage = "multi",
+  killing_spree = "streak", dominating = "streak", mega_kill = "streak", unstoppable = "streak", wicked_sick = "streak",
+  monster_kill = "streak", godlike = "streak", holy_shit = "streak",
+  an_enemy_has_been_slain = "kill", an_ally_has_been_slain = "allyDown",
+}
+local function gameSound(slot)
+  local cat = CATEGORY[slot] or (slot:find("^kill_") and "kill") or (slot:find("^death_") and "death") or nil
+  return cat and GAME_SOUNDS[cat]
+end
+Announce.GAME_SOUNDS = GAME_SOUNDS
+
 -- a voice slot or an effect sound ("fx_whoosh"); custom files only replace voice slots
 function Announce.sound(slot, force)
   local s = Core.S()
   if not force and (not s.sound or (s.volume or 100) <= 0) then return end
   local ch = s.channel or "Master"
+  if s.voiceMode == "wow" and SLOTS[slot] then
+    local g = gameSound(slot)
+    local id = g and ((SOUNDKIT and SOUNDKIT[g[1]]) or g[2])
+    if id and PlaySound then pcall(PlaySound, id, ch) end
+    return
+  end
   if s.customSounds and SLOTS[slot] then
     if play(CUSTOM .. slot .. ".ogg", ch) or play(CUSTOM .. slot .. ".mp3", ch) then return end
   end

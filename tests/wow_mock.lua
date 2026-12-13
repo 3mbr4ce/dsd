@@ -144,6 +144,7 @@ function M.newClient(identity)
       if x.guid == guid then return x.class, x.class, x.race, x.race, 2, x.name, "" end
     end
   end
+  function env.PlaySound(id, ch) env.played[#env.played + 1] = "soundkit:" .. tostring(id) return true end
   function env.PlaySoundFile(file, ch) env.played[#env.played + 1] = file return true, 1 end
   env.C_DeathRecap = { GetRecapEvents = function() return env.recap end }
   env.C_ChatInfo = {

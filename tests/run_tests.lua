@@ -277,6 +277,15 @@ p0 = #A.played
 a.Announce.sound("godlike")
 check("volume 0 is silent", #A.played == p0)
 
+-- WoW sounds mode: no voice lines, game sounds by event
+A.DSDDB.settings.volume = 100
+A.DSDDB.settings.voiceMode = "wow"
+p0 = #A.played
+a.Announce.sound("first_blood") a.Announce.sound("kill_03") a.Announce.sound("death_f_02")
+check("wow mode plays game sounds", A.played[p0 + 1] == "soundkit:8959" and A.played[p0 + 2] == "soundkit:878"
+  and A.played[p0 + 3] == "soundkit:8960", table.concat(A.played, " ", p0 + 1))
+A.DSDDB.settings.voiceMode = "voices"
+
 -- slash
 A.SlashCmdList.DSD("add Some Body")
 check("slash add", A.DSDDB.friends["some body"] ~= nil)

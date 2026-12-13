@@ -833,8 +833,15 @@ function UI.buildSettings()
 
   -- AUDIO
   section(col2, "AUDIO", 0)
-  widgets.sound = UI.checkbox(col2, "Announcer voice and sounds", function(v) s().sound = v end)
+  widgets.sound = UI.checkbox(col2, "Sounds on", function(v) s().sound = v end)
   widgets.sound:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -16)
+  widgets.sound:SetWidth(120)
+  widgets.voiceMode = UI.tabBar(col2, { { key = "Voice lines", value = "voices" }, { key = "WoW sounds", value = "wow" } },
+    100, 20, function(v) s().voiceMode = v end)
+  widgets.voiceMode:SetPoint("TOPLEFT", col2, "TOPLEFT", 126, -14)
+  widgets.voiceMode.buttons[2]:SetTooltip("No voice lines: the game's own sounds instead (raid warning horn for first blood, "
+    .. "battleground fanfare for multi-kills, level-up chime for streaks, quest complete for kills, alarm for a friend's "
+    .. "death, ready check for your own death).")
   widgets.volume = UI.slider(col2, 330, "Volume", 0, 100, 25, function(v) return v == 0 and "off" or (v .. "%") end,
     function(v) s().volume = v end)
   widgets.volume:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -40)
@@ -906,6 +913,7 @@ function UI.buildSettings()
     widgets.pscale:SetValueQuiet(st.popupScale or 100)
     widgets.window:SetValueQuiet(st.multiWindow or 18)
     widgets.sound:SetChecked(st.sound)
+    widgets.voiceMode:Select(st.voiceMode or "voices")
     widgets.volume:SetValueQuiet(st.volume or 100)
     widgets.channel:Select(st.channel or "Master")
     widgets.custom:SetChecked(st.customSounds)

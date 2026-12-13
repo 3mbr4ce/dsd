@@ -15,7 +15,7 @@ local ADDON, DSD = ...
 local Core = {}
 DSD.Core = Core
 
-DSD.VERSION = "0.0.1"
+DSD.VERSION = "0.0.2"
 DSD.TAGLINE = "Deal Some Death"
 
 ----------------------------------------------------------------------------------------------------
@@ -95,6 +95,7 @@ Core.DEFAULTS = {
   popups = true,
   popupScale = 100,
   sound = true,
+  voiceMode = "voices",     -- voices (the voice lines) | wow (the game's own sounds, no voice lines)
   volume = 100,             -- 0 / 25 / 50 / 75 / 100
   channel = "Master",
   customSounds = false,     -- play Media\Custom\<slot>.ogg / .mp3 instead of the built-in voice

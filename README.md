@@ -7,7 +7,7 @@ deaths and assists out in the world, notes who was in each fight (a clean 1v1 or
 your multi-kills and kill streaks with a DotA-style announcer and big kill popups, and shares all of it with
 your friends' characters. No guild needed. Type **`/dsd`**.
 
-**Version 0.0.1: first prototype.** English only. Expect rough edges; please report what you see in game.
+**Version 0.0.2: prototype.** English only. Expect rough edges; please report what you see in game.
 
 ## Features
 * **Dashboard**: your K / D / A, KDA, current and best kill streak, rumbles, and a table of every character:
@@ -71,11 +71,16 @@ XP, item level and honorable kills go along every few minutes.
 * "No player named ... is currently playing." from whispering an offline friend is hidden.
 
 ## Sounds
+**Voice lines or WoW sounds**: Settings > Audio switches between the voice lines (default) and **WoW sounds**,
+which turns every voice line off and plays the game's own sounds instead: raid warning horn (first blood),
+battleground fanfare (multi-kills), level-up chime (streaks), quest complete (kills, a friend's kill), alarm bell
+(a friend's death), ready check (your own death). Popup effect sounds stay.
+
 WoW addons can only play **.ogg** and **.mp3** files that were there when the game started. Video (.mp4)
 cannot be played; popups are textures and text animated in Lua.
 
 All voice lines in `Media/Sounds` were supplied by the repository owner (converted to .ogg, with quieter
-copies for the volume setting), except `kill_01` ... `kill_10`, which are espeak-ng placeholders for now.
+copies for the volume setting).
 
 **Your own voice lines**: put files named after the slots into `DSD/Media/Custom/` (`.ogg` or `.mp3`),
 tick **Use my own sound files** in the settings and **restart the game** (not just `/reload`):
