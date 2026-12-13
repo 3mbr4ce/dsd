@@ -118,6 +118,7 @@ A.fire("PARTY_KILL", "Player-1-Ember", "Player-9-Late")
 M.advance(4)
 local v = lastVoices(A, before)
 check("no multi after window, streak continues", #v == 1 and v[1] ~= "rampage", table.concat(v, ","))
+check("a plain kill plays a pep line", (a.Announce.killLine()):find("^kill_%d%d$") ~= nil)
 
 -- death to an enemy: recorded, streak ends
 A.recap = { { sourceName = "Grim Tusk", overkill = 100, spellName = "Mortal Strike" } }

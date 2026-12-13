@@ -32,6 +32,8 @@ your friends' characters. No guild needed. Type **`/dsd`**.
     plays the first blood sound with a popup naming who killed which enemy player. If two friends kill in the
     same moment, each may hear their own first blood called; the stats then show the real first one by the
     kill times (a tie goes to the name first in the alphabet), the same for everyone.
+  * A plain kill (no bigger call): one of ten sarcastic pep lines at random, like "Well played! For you,
+    anyway." or "Sit down!".
   * A multi-kill and a streak on the same kill play one after the other, multi-kill first.
 * **Death calls**: when you die to an enemy player in the world, a random line plays (never the same twice in
   a row): ten in a male announcer voice ("You have been slain!", "You have been deleted!", ...) and twelve in a
@@ -73,14 +75,29 @@ WoW addons can only play **.ogg** and **.mp3** files that were there when the ga
 cannot be played; popups are textures and text animated in Lua.
 
 All voice lines in `Media/Sounds` were supplied by the repository owner (converted to .ogg, with quieter
-copies for the volume setting).
+copies for the volume setting), except `kill_01` ... `kill_10`, which are espeak-ng placeholders for now.
 
 **Your own voice lines**: put files named after the slots into `DSD/Media/Custom/` (`.ogg` or `.mp3`),
 tick **Use my own sound files** in the settings and **restart the game** (not just `/reload`):
 
 `first_blood`, `double_kill`, `triple_kill`, `ultra_kill`, `rampage`, `killing_spree`, `dominating`,
-`mega_kill`, `unstoppable`, `wicked_sick`, `monster_kill`, `godlike`, `holy_shit`, `kill`,
+`mega_kill`, `unstoppable`, `wicked_sick`, `monster_kill`, `godlike`, `holy_shit`, `kill_01` ... `kill_10`,
 `an_enemy_has_been_slain` (a friend got a kill), `an_ally_has_been_slain` (a friend died)
+
+`kill_01` ... `kill_10` (a plain kill, one at random):
+
+| File | Line |
+|---|---|
+| `kill_01` | Well played! For you, anyway. |
+| `kill_02` | Next! |
+| `kill_03` | Was that a player or a training dummy? |
+| `kill_04` | Too easy. Keep going! |
+| `kill_05` | Another one for the collection! |
+| `kill_06` | Did they even have buttons? |
+| `kill_07` | Sit down! |
+| `kill_08` | Don't stop now, they're still coming! |
+| `kill_09` | Flawless. Well, almost. |
+| `kill_10` | Somebody call them a spirit healer! |
 
 `death_01` ... `death_10` (the male death calls, your own death in world PvP, one at random):
 

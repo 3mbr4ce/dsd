@@ -77,11 +77,26 @@ Announce.DEATH_LINES_F = {
   "You have been slain, sweetie!",
   "Well. That was embarrassing.",
 }
+-- a plain kill (no bigger call): one of ten sarcastic pep lines at random, kill_01 ... kill_10
+Announce.KILL_LINES = {
+  "Well played! For you, anyway.",
+  "Next!",
+  "Was that a player or a training dummy?",
+  "Too easy. Keep going!",
+  "Another one for the collection!",
+  "Did they even have buttons?",
+  "Sit down!",
+  "Don't stop now, they're still coming!",
+  "Flawless. Well, almost.",
+  "Somebody call them a spirit healer!",
+}
+for i = 1, #Announce.KILL_LINES do SLOTS[string.format("kill_%02d", i)] = { title = "KILL", tier = 0 } end
 for i = 1, #Announce.DEATH_LINES do SLOTS[string.format("death_%02d", i)] = { title = "SLAIN", tier = "death" } end
 for i = 1, #Announce.DEATH_LINES_F do SLOTS[string.format("death_f_%02d", i)] = { title = "SLAIN", tier = "death" } end
 Announce.SLOTS = SLOTS
 Announce.SLOT_ORDER = { "first_blood", "double_kill", "triple_kill", "ultra_kill", "rampage", "killing_spree",
-  "dominating", "mega_kill", "unstoppable", "wicked_sick", "monster_kill", "godlike", "holy_shit", "kill", "an_enemy_has_been_slain", "an_ally_has_been_slain",
+  "dominating", "mega_kill", "unstoppable", "wicked_sick", "monster_kill", "godlike", "holy_shit", "kill_01", "kill_02", "kill_03", "kill_04", "kill_05", "kill_06", "kill_07", "kill_08",
+  "kill_09", "kill_10", "an_enemy_has_been_slain", "an_ally_has_been_slain",
   "death_01", "death_02", "death_03", "death_04", "death_05", "death_06", "death_07", "death_08", "death_09", "death_10",
   "death_f_01", "death_f_02", "death_f_03", "death_f_04", "death_f_05", "death_f_06", "death_f_07", "death_f_08",
   "death_f_09", "death_f_10", "death_f_11", "death_f_12" }
@@ -454,7 +469,13 @@ function Announce.ownKill(rec, slots)
     end
     local rt = rumbleText(rec)
     if rt then count = count and (count .. "  ·  " .. rt) or rt end
-    enqueue({ title = meta.title, tier = meta.tier, voice = slot,
+    local voice, title = slot, meta.title
+    if slot == "kill" then                    -- a plain kill: a random pep line, short ones as the title
+      local line
+      voice, line = Announce.killLine()
+      if #line <= 22 then title = line:upper() end
+    end
+    enqueue({ title = title, tier = meta.tier, voice = voice,
       sub = (i == 1) and ("You killed " .. Announce.foeText(rec)) or nil, count = count, noFx = i > 1 })
   end
 end
@@ -462,6 +483,15 @@ end
 function Announce.assist(rec)
   enqueue({ title = "ASSIST", tier = "assist", sub = Announce.foeText(rec) .. ", finished by " .. (rec.by or "?"),
     count = rumbleText(rec), small = true })
+end
+
+local lastKillLine
+function Announce.killLine()
+  local n = #Announce.KILL_LINES
+  local i = math.random(1, n)
+  if i == lastKillLine and n > 1 then i = i % n + 1 end
+  lastKillLine = i
+  return string.format("kill_%02d", i), Announce.KILL_LINES[i]
 end
 
 local lastDeathLine
