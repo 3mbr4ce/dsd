@@ -72,7 +72,7 @@ your friends' characters. No guild needed. Type **`/dsd`**.
 * **Settings**: look, popup style and size, test buttons, volume (off / 25 / 50 / 75 / 100 %), sound
   channel, your own sound files, what to track, sharing, multi-kill window, minimap button.
 * **Options > AddOns page** in the game's settings: buttons that open DSD's settings or dashboard, About,
-  and links (Linktree and the GitHub pages of DSD, DWD and AWA). `/dsd about` opens it.
+  and copyable links (Linktree, my CurseForge projects, Ko-fi, GitHub). `/dsd about` opens it.
 * **Manual entries**: Settings > **Add or remove a kill by hand**. Add a kill, death or assist DSD missed (target
   the enemy and the name, class and level are filled in), or remove one of your own records. You can only change
   your own records. Manual records are shared like any other and marked with **\*** in Fights; every manual
@@ -208,15 +208,10 @@ announcer call 1 to 12, the multi-kill window, deaths, assists, live sharing, lo
 * Looks and widgets come from DWD and AWA (same author).
 
 ## Author
-Made by **3mbr4ce** · [Linktree](https://linktr.ee/3mbr4ce)
 
-My addons for WoW Forever, all free:
+Made by **3mbr4ce**. Find all my addons on [CurseForge](https://www.curseforge.com/members/3mbr4ce/projects) and everything else on [Linktree](https://linktr.ee/3mbr4ce).
 
-| Addon | What it does |
-|---|---|
-| [DSD - Deal Some Death](https://github.com/3mbr4ce/dsd) | world PvP kills, deaths and assists, kill streaks and an announcer, shared with your friends |
-| [DWD - Ding When Done](https://github.com/3mbr4ce/dwd) | grind tracker: time and kills left to your next level |
-| [AWA - Azeroth Weighing & Assay](https://github.com/3mbr4ce/AWA) | mining and herbalism sessions and what your haul is worth |
+Found a bug or have an idea? Open an [issue on GitHub](https://github.com/3mbr4ce/dsd/issues).
 
 ## Support
 DSD is free. If it saves you some time or makes your world PvP a bit more fun, feel free to buy me a coffee. No obligation at all.
