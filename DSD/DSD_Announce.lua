@@ -592,6 +592,18 @@ function Announce.friendEvent(r)
   local voice = (r.kind == "K") and "an_enemy_has_been_slain" or (r.kind == "D") and "an_ally_has_been_slain" or nil
   if not voice then return end
   local silent = not s.friendSounds
+  -- the friend's own announcer: their multi-kill / streak calls, or a pep line for a plain kill
+  local calls
+  if r.kind == "K" and s.friendAnnouncer and not silent then
+    calls = {}
+    for _, slot in ipairs(Core.callouts({ streak = r.st or 1, multi = r.mk or 1 })) do
+      calls[#calls + 1] = (slot == "kill") and (Announce.killLine()) or slot
+    end
+  end
+  if calls and not s.friendPopups then
+    Announce.sound(calls[#calls])          -- no popups: only the biggest call, so the voices don't overlap
+    return
+  end
   if not s.friendPopups then
     if not silent then Announce.sound(voice) end
     return
@@ -601,10 +613,15 @@ function Announce.friendEvent(r)
     local slots = Core.callouts({ streak = r.st or 1, multi = r.mk or 1 })
     local meta = SLOTS[slots[#slots]] or SLOTS.kill
     enqueue({ title = "An enemy has been slain!", tier = meta.tier,
-      voice = voice, silent = silent, small = true, noFx = true,
+      voice = calls and calls[1] or voice, silent = silent, small = true, noFx = true,
       sub = Announce.classColored(r.who, (DSDDB.chars[r.who] or {}).class) .. " killed " .. Announce.foeText(r)
         .. (r.z and (" in " .. r.z) or ""),
       count = Announce.streakText(r) .. (rumbleText(r) and ("  ·  " .. rumbleText(r)) or "") })
+    -- a multi-kill and a streak on the same kill: the second call follows as its own small popup
+    for i = 2, #(calls or {}) do
+      local m = SLOTS[slots[i]] or SLOTS.kill
+      enqueue({ title = r.who .. ": " .. m.title, tier = m.tier, voice = calls[i], small = true, noFx = true })
+    end
   else
     enqueue({ title = r.who .. " was slain", tier = "death", voice = voice, silent = silent, small = true, noFx = true,
       sub = "by " .. Announce.foeText(r) .. (r.z and (" in " .. r.z) or "") })

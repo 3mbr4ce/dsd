@@ -173,6 +173,7 @@ function UI.create()
   UI.buildSettings()
   UI.buildAddFriend()
   UI.buildManual()
+  UI.buildProfile()
   UI.buildCalendar()
 
   Style.onSkinChanged(layout)
@@ -420,23 +421,64 @@ function UI.buildDashboard()
     UI.say("Asking your friends for their kills and stats.")
   end)
 
-  local COLS = { { w = 176, key = "Character" }, { w = 38, key = "Lv", justify = "CENTER" },
-    { w = 62, key = "XP", justify = "CENTER" }, { w = 84, key = "Class" }, { w = 40, key = "K", justify = "CENTER" },
-    { w = 40, key = "D", justify = "CENTER" }, { w = 40, key = "A", justify = "CENTER" },
-    { w = 50, key = "KDA", justify = "CENTER" }, { w = 44, key = "Best", justify = "CENTER" },
-    { w = 52, key = "iLvl", justify = "CENTER" }, { w = 96, key = "Status" } }
+  local function xpPct(it)
+    return (it.c.xp and it.c.xpMax and it.c.xpMax > 0) and (it.c.xp / it.c.xpMax) or nil
+  end
+  local function best(it) return UI.day and (it.s.best or 0) or (DSDDB.best[it.name] or 0) end
+  local function status(it)
+    if it.me or (it.f and it.f.online) then return 2e12 end
+    if it.alt then return it.c.seen or 0 end
+    return it.f and it.f.lastSeen or nil
+  end
+  local COLS = { { w = 196, key = "Character", sort = function(it) return it.name end },
+    { w = 50, key = "KDA", justify = "CENTER", sort = function(it) return Core.ratio(it.s) end },
+    { w = 38, key = "Lv", justify = "CENTER", sort = function(it) return it.c.level end },
+    { w = 62, key = "XP", justify = "CENTER", sort = xpPct },
+    { w = 84, key = "Class", sort = function(it) return it.c.class and className(it.c.class) or nil end },
+    { w = 40, key = "K", justify = "CENTER", sort = function(it) return it.s.k end },
+    { w = 40, key = "D", justify = "CENTER", sort = function(it) return it.s.d end },
+    { w = 40, key = "A", justify = "CENTER", sort = function(it) return it.s.a end },
+    { w = 44, key = "Best", justify = "CENTER", sort = best },
+    { w = 52, key = "iLvl", justify = "CENTER", sort = function(it) return it.c.ilvl end },
+    { w = 96, key = "Status", sort = status } }
   local lst = UI.list(p, 40, 21, COLS, {
     header = true,
+    arrowsBelow = true,          -- above the list sits the Sync now button
+    onRowCreated = function(row)
+      -- the profile button: a small person icon at the end of the name column
+      local pb = CreateFrame("Button", nil, row)
+      pb:SetSize(16, 16)
+      pb:SetPoint("LEFT", row, "LEFT", 4 + 196 - 22, 0)
+      local tex = pb:CreateTexture(nil, "ARTWORK")
+      tex:SetAllPoints()
+      tex:SetTexture("Interface\\FriendsFrame\\UI-Toast-FriendOnlineIcon")
+      tex:SetVertexColor(0.95, 0.8, 0.45)
+      local hl = pb:CreateTexture(nil, "HIGHLIGHT")
+      hl:SetAllPoints()
+      hl:SetTexture("Interface\\FriendsFrame\\UI-Toast-FriendOnlineIcon")
+      hl:SetBlendMode("ADD")
+      pb:SetScript("OnClick", function() if row.item then UI.openProfile(row.item.name) end end)
+      pb:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Profile", 1, 0.82, 0)
+        GameTooltip:AddLine("Who they killed and who killed them most, classes, levels.", 1, 1, 1, true)
+        GameTooltip:Show()
+      end)
+      pb:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+      row.profile = pb
+      row.cells[1]:SetWidth(196 - 28)
+    end,
     render = function(row, it)
       local c = row.cells
       c[1]:SetText(Announce.classColored(it.name, it.c.class) .. (it.me and "  |cff94a3b8(you)|r" or it.alt and "  |cff94a3b8(your alt)|r" or "")
         .. (it.fb and "  |cffff4040FB|r" or ""))
-      c[2]:SetText(it.c.level or "--")
-      c[3]:SetText((it.c.xp and it.c.xpMax and it.c.xpMax > 0) and string.format("%d%%", it.c.xp / it.c.xpMax * 100) or "--")
-      c[4]:SetText(className(it.c.class))
-      c[5]:SetText(it.s.k) c[6]:SetText(it.s.d) c[7]:SetText(it.s.a)
-      c[8]:SetText(ratio(it.s))
-      c[9]:SetText(UI.day and (it.s.best or 0) or (DSDDB.best[it.name] or 0))
+      c[2]:SetText(ratio(it.s))
+      c[3]:SetText(it.c.level or "--")
+      c[4]:SetText(xpPct(it) and string.format("%d%%", xpPct(it) * 100) or "--")
+      c[5]:SetText(className(it.c.class))
+      c[6]:SetText(it.s.k) c[7]:SetText(it.s.d) c[8]:SetText(it.s.a)
+      c[9]:SetText(best(it))
       c[10]:SetText(it.c.ilvl or "--")
       if it.me then c[11]:SetText("|cff34d399online|r")
       elseif it.alt then c[11]:SetText(it.c.seen and ("played " .. UI.ago(it.c.seen)) or "your alt")
@@ -547,8 +589,11 @@ function UI.buildFights()
   local nav = UI.dayNav(p)
   nav:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
 
-  local COLS = { { w = 72, key = "When" }, { w = 112, key = "Who" }, { w = 54, key = "Event" },
-    { w = 126, key = "Enemy" }, { w = 60, key = "Fight", justify = "CENTER" } }
+  local COLS = { { w = 72, key = "When", sort = function(r) return r.t end },
+    { w = 112, key = "Who", sort = function(r) return r.who end },
+    { w = 54, key = "Event", sort = function(r) return KIND[r.kind] or r.kind end },
+    { w = 126, key = "Enemy", sort = function(r) return r.foe end },
+    { w = 60, key = "Fight", justify = "CENTER", sort = function(r) return 1 + #(r.allies or {}) + math.max(#(r.enemies or {}), 1) end } }
   local lst = UI.list(p, 50, 21, COLS, {
     header = true,
     render = function(row, r)
@@ -564,12 +609,43 @@ function UI.buildFights()
     end,
     onClick = function(r) selected = r UI.refresh() end,
   })
-  lst:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -28)
+  lst:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -58)
   lst:SetWidth(440)
-  lst:SetVisibleRows(16)
+  lst:SetVisibleRows(15)
+
+  -- search: any word of a player name, enemy, zone, class or event ("rogue", "hillsbrad", "assist")
+  local search = Style.panel("EditBox", nil, p, "track")
+  search.noOpacity = true
+  Style.applyPanel(search)
+  search:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -28)
+  search:SetSize(300, 22)
+  search:SetAutoFocus(false)
+  search:SetMaxLetters(40)
+  search:SetTextInsets(6, 22, 0, 0)
+  search:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 11, "")
+  search:SetTextColor(1, 1, 1, 1)
+  local hint = Style.text(search, 11, "textMuted")
+  hint:SetPoint("LEFT", search, "LEFT", 7, 0)
+  hint:SetText("Search fights: name, enemy, zone, class ...")
+  local clear = UI.button(search, 18, 18, nil, "slate")
+  clear:SetLabel("x")
+  clear:SetPoint("RIGHT", search, "RIGHT", -2, 0)
+  clear:Hide()
+  UI.fightSearch = ""
+  search:SetScript("OnTextChanged", function(self)
+    UI.fightSearch = (self:GetText() or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+    if UI.fightSearch == "" then hint:Show() clear:Hide() else hint:Hide() clear:Show() end
+    UI.refresh()
+  end)
+  search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  clear:SetScript("OnClick", function() search:SetText("") search:ClearFocus() end)
+  page.search = search
+
   page.layout = function(w, h)
     lst:SetWidth(440 + math.floor(math.max(0, w - UI.PAGE_W) * 0.4))
-    lst:SetVisibleRows(16 + math.floor((h - UI.PAGE_H) / 21))
+    search:SetWidth(300 + math.floor(math.max(0, w - UI.PAGE_W) * 0.4))
+    lst:SetVisibleRows(15 + math.floor((h - UI.PAGE_H) / 21))
   end
   lst:SetEmptyText("No world PvP yet. Kills, deaths and assists out in the world land here.")
   local star = Style.text(p, 9.5, "textMuted")
@@ -661,9 +737,10 @@ function UI.buildFights()
     local day = UI.day
     local data = Core.records(function(r)
       if day and not (r.t and Core.dayKey(r.t) == day) then return false end
-      if filter == "mine" then return r.who == me end
-      if filter == "friends" then return r.who ~= me end
-      if filter == "rumbles" then return r.rumble end
+      if filter == "mine" and r.who ~= me then return false end
+      if filter == "friends" and r.who == me then return false end
+      if filter == "rumbles" and not r.rumble then return false end
+      if UI.fightSearch ~= "" and not UI.fightMatches(r, UI.fightSearch) then return false end
       return true
     end)
     lst:SetData(data, true)
@@ -936,6 +1013,97 @@ function UI.buildManual()
   end
 end
 
+-- profile sheet of one character (the person icon on the dashboard)
+function UI.buildProfile()
+  local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+  local p = Style.panel("Frame", "DSDProfile", ui.frame, "app", template)
+  p:SetSize(560, 410)
+  p:SetPoint("TOP", ui.frame, "TOP", 0, -60)
+  p:SetFrameLevel(ui.frame:GetFrameLevel() + 40)
+  p:EnableMouse(true)
+  p:Hide()
+  ui.profile = p
+  local title = Style.text(p, 16, "amberText")
+  title:SetPoint("TOPLEFT", p, "TOPLEFT", 16, -16)
+  local sub = Style.text(p, 10.5, "textMuted")
+  sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+  local close = UI.button(p, 24, 22, nil, "dangerHover")
+  close:SetLabel("X")
+  close:SetPoint("TOPRIGHT", p, "TOPRIGHT", -14, -14)
+  close:SetScript("OnClick", function() p:Hide() end)
+
+  local function block(caption, color, x, y, w, h)
+    local b = Style.panel("Frame", nil, p, "card")
+    b:SetPoint("TOPLEFT", p, "TOPLEFT", x, y)
+    b:SetSize(w, h)
+    b.cap = UI.label(b, caption, 9.5, color)
+    b.cap:SetPoint("TOPLEFT", b, "TOPLEFT", 10, -8)
+    b.body = Style.text(b, 11, "textPri")
+    b.body:SetPoint("TOPLEFT", b.cap, "BOTTOMLEFT", 0, -6)
+    b.body:SetPoint("RIGHT", b, "RIGHT", -10, 0)
+    b.body:SetJustifyH("LEFT")
+    b.body:SetJustifyV("TOP")
+    if b.body.SetSpacing then b.body:SetSpacing(2) end
+    return b
+  end
+  local W = 260
+  local stats = block("RECORD", "amberText", 16, -62, W * 2 + 8, 50)
+  local killed = block("KILLED MOST", "emeraldTxt", 16, -120, W, 112)
+  local killedBy = block("KILLED BY MOST", "redText", 16 + W + 8, -120, W, 112)
+  local classes = block("CLASSES", "amberText", 16, -240, W, 92)
+  local levels = block("LEVELS AND PLACES", "amberText", 16 + W + 8, -240, W, 92)
+  local recent = block("LAST FIGHTS", "textMuted", 16, -340, W * 2 + 8, 56)
+
+  local function muted(t) return "|cff94a3b8" .. t .. "|r" end
+  local function list(t, fmt, n)
+    local out = {}
+    for i = 1, math.min(n or 5, #t) do out[#out + 1] = fmt(i, t[i]) end
+    return #out > 0 and table.concat(out, "\n") or muted("nobody yet")
+  end
+
+  function p.show(name)
+    local pr = Core.profile(name)
+    local ch = DSDDB.chars[name] or {}
+    title:SetText(Announce.classColored(name, ch.class))
+    local bits = {}
+    if ch.level then bits[#bits + 1] = "Level " .. ch.level end
+    if ch.class then bits[#bits + 1] = className(ch.class) end
+    if ch.guild then bits[#bits + 1] = "<" .. ch.guild .. ">" end
+    if name == Core.me() then bits[#bits + 1] = "you" elseif ch.mine then bits[#bits + 1] = "your alt" end
+    sub:SetText(table.concat(bits, "  ·  "))
+    stats.body:SetText(string.format("Kills |cff34d399%d|r   Deaths |cfff87171%d|r   Assists |cfffcd34d%d|r   KDA %s   "
+      .. "Best streak %d   Rumbles %d   First bloods %d", pr.k, pr.d, pr.a, ratio(pr), pr.best, pr.rumbles, pr.firstBloods))
+    killed.body:SetText(list(pr.killed, function(i, x)
+      return i .. ". " .. Announce.classColored(x.name, x.c) .. "  " .. muted(x.n .. "x") end))
+    killedBy.body:SetText(list(pr.killedBy, function(i, x)
+      return i .. ". " .. Announce.classColored(x.name, x.c) .. "  " .. muted(x.n .. "x") end))
+    local ck, cd = pr.classKilled[1], pr.classKilledBy[1]
+    classes.body:SetText(
+      "Killed most: " .. (ck and (Announce.classColored(className(ck.name), ck.name) .. muted("  " .. ck.n .. "x")) or muted("none yet"))
+      .. "\nKilled by most: " .. (cd and (Announce.classColored(className(cd.name), cd.name) .. muted("  " .. cd.n .. "x")) or muted("none yet"))
+      .. "\n" .. muted(#pr.classKilled .. " classes killed, killed by " .. #pr.classKilledBy))
+    levels.body:SetText(
+      "Avg. level of players killed: " .. (pr.avgKillLevel and string.format("|cfffcd34d%.1f|r", pr.avgKillLevel) or muted("--"))
+      .. "\nAvg. level of their killers: " .. (pr.avgDeathLevel and string.format("|cfffcd34d%.1f|r", pr.avgDeathLevel) or muted("--"))
+      .. "\nMost kills in: " .. (pr.zones[1] and (pr.zones[1].name .. muted("  " .. pr.zones[1].n .. "x")) or muted("--")))
+    local lines = {}
+    for i = 1, math.min(2, #pr.recent) do
+      local r = pr.recent[i]
+      lines[#lines + 1] = (KIND[r.kind] or r.kind) .. "  " .. Announce.classColored(r.foe or "?", r.fc)
+        .. muted("  ·  " .. UI.ago(r.t) .. (r.z and ("  ·  " .. r.z) or ""))
+    end
+    recent.body:SetText(#lines > 0 and table.concat(lines, "\n") or muted("No fights yet."))
+    p.name = name
+    p:Show()
+  end
+end
+
+function UI.openProfile(name)
+  UI.show(true)
+  if ui.manual then ui.manual:Hide() end
+  ui.profile.show(name)
+end
+
 function UI.openManual()
   UI.show(true)
   if DSD.Demo and DSD.Demo.on then UI.say("Demo mode is on: switch it off first.") return end
@@ -945,6 +1113,20 @@ end
 ----------------------------------------------------------------------------------------------------
 -- Friends
 ----------------------------------------------------------------------------------------------------
+
+-- does a fight match the search text? Every word must appear somewhere in the fight.
+function UI.fightMatches(r, text)
+  local hay = { r.who or "", r.foe or "", r.z or "", r.sub or "", r.by or "", KIND[r.kind] or "",
+    r.fc and className(r.fc) or "", r.fc or "", r.man and "manual" or "", r.rumble and "rumble" or "1v1" }
+  for _, n in ipairs(r.allies or {}) do hay[#hay + 1] = n end
+  for _, n in ipairs(r.enemies or {}) do hay[#hay + 1] = n end
+  for n, x in pairs(r.info or {}) do if x.c then hay[#hay + 1] = className(x.c) end end
+  local all = table.concat(hay, " "):lower()
+  for word in text:gmatch("%S+") do
+    if not all:find(word, 1, true) then return false end
+  end
+  return true
+end
 
 function UI.buildFriends()
   local page = newPage("friends")
@@ -968,9 +1150,18 @@ function UI.buildFriends()
     UI.say("Asking your friends for their kills and stats.")
   end)
 
-  local COLS = { { w = 200, key = "Character" }, { w = 100, key = "Status" }, { w = 110, key = "Last seen" },
-    { w = 50, key = "Lv", justify = "CENTER" }, { w = 80, key = "Records", justify = "CENTER" },
-    { w = 70, key = "DSD", justify = "CENTER" } }
+  local function records(it)
+    local n = 0
+    for _, r in pairs(DSDDB.records) do if r.who == it.name then n = n + 1 end end
+    return n
+  end
+  local function ch(it) return DSDDB.chars[it.name] or {} end
+  local COLS = { { w = 200, key = "Character", sort = function(it) return it.name end },
+    { w = 100, key = "Status", sort = function(it) return it.online and 2 or it.lastSeen and 1 or 0 end },
+    { w = 110, key = "Last seen", sort = function(it) return it.lastSeen end },
+    { w = 50, key = "Lv", justify = "CENTER", sort = function(it) return ch(it).level end },
+    { w = 80, key = "Records", justify = "CENTER", sort = records },
+    { w = 70, key = "DSD", justify = "CENTER", sort = function(it) return ch(it).ver end } }
   local lst
   lst = UI.list(p, 40, 24, COLS, {
     header = true,
@@ -1217,6 +1408,7 @@ function UI.buildSettings()
   local checks = {
     { "trackKills", "My kills" }, { "trackAssists", "My assists" }, { "trackDeaths", "My deaths to enemy players" },
     { "friendPopups", "Popups for friends' kills and deaths" }, { "friendSounds", "\"An ally / enemy has been slain\" sounds" },
+    { "friendAnnouncer", "Friends' kills play their announcer calls" },
     { "sync", "Share with friends (addon whispers)" }, { "minimap", "Minimap button" },
   }
   for i, c in ipairs(checks) do
@@ -1224,11 +1416,11 @@ function UI.buildSettings()
       s()[c[1]] = v
       if c[1] == "minimap" then UI.applyMinimap() end
     end)
-    cb:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -214 - (i - 1) * 21)
+    cb:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -214 - (i - 1) * 20)
     widgets[c[1]] = cb
   end
   local reset = UI.button(col2, 170, 22, "Delete all records", "dangerHover")
-  reset:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -370)
+  reset:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -380)
   reset:SetScript("OnClick", function(self)
     local now = GetTime()
     if DSD.Demo and DSD.Demo.on then UI.say("Demo mode is on: switch it off first.") return end
@@ -1254,7 +1446,7 @@ function UI.buildSettings()
   widgets.demo.label:SetTextColor(0.55, 0.6, 0.68)
   widgets.demo:SetPoint("LEFT", reset, "RIGHT", 16, 0)
   local credit = Style.text(col2, 9, "textMuted")
-  credit:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -400)
+  credit:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -408)
   credit:SetWidth(340)
   credit:SetJustifyH("LEFT")
   credit:SetText("Popup effects and effect sounds: Grudgekeeper by vebjorn (MIT). Voice lines by the author. "

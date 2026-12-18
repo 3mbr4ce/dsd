@@ -7,7 +7,7 @@ deaths and assists out in the world, notes who was in each fight (a clean 1v1 or
 your multi-kills and kill streaks with a DotA-style announcer and big kill popups, and shares all of it with
 your friends' characters. No guild needed. Type **`/dsd`**.
 
-**Version 0.9.3.** English only. Please report what you see in game.
+**Version 3.0.0.** English only. Please report what you see in game.
 
 <p align="center">
   <img src="docs/img/dsd-02-dashboard.png" alt="Dashboard" width="49%">
@@ -26,7 +26,12 @@ your friends' characters. No guild needed. Type **`/dsd`**.
 
 ## Features
 * **Dashboard**: your K / D / A, KDA, current and best kill streak, rumbles, and a table of every character:
-  you and your friends, with level, XP, class, item level, K / D / A, KDA, best streak and online status.
+  you and your friends, with KDA, level, XP, class, K / D / A, best streak, item level and online status.
+* **Sort any list**: click a column title (Dashboard, Fights, Friends) to sort by it, most to least; click again
+  for least to most. An arrow marks the sorted column.
+* **Profile sheets**: the person icon next to every character opens their profile: who they killed most and who
+  killed them most, the class they killed most and the class that killed them most, the average level of the
+  players they killed (and of their killers), their best zone, first bloods and last fights.
 * **Days and calendar**: the dashboard shows **All time** by default. Step through the days with **< >**,
   or open the **Calendar** (a month grid with the group's kills per day; hover a day for everyone's K / D / A)
   and click a day. A day view ranks everyone by kills that day, shows that day's first blood (FB) and best
@@ -37,7 +42,8 @@ your friends' characters. No guild needed. Type **`/dsd`**.
 * **Resizable window**: drag the bottom-right corner. Lists show more rows and Highlights spreads out.
 * **Add Friend**: on the first start the dashboard is empty with a big **+ Add Friend** button. Type a
   friend's character name (First Last), or target them first and the name is filled in.
-* **Fights**: every kill, death and assist (yours and your friends'), filter by All / Mine / Friends / Rumbles.
+* **Fights**: every kill, death and assist (yours and your friends'), filter by All / Mine / Friends / Rumbles,
+  and a **search bar** (player, enemy, zone, class or event; every word must match).
   Click one for the detail: killing blow, enemy (class, level), zone, time, **1v1 or rumble (N vs M)**,
   the friendly players who were fighting beside you and the enemy players around (each in class colour with
   level and class), the streak at that kill, and who relayed it to you.
@@ -66,7 +72,9 @@ your friends' characters. No guild needed. Type **`/dsd`**.
 * **Friends' kills and deaths** pop up small and live, with a notification voice on your side:
   **"An enemy has been slain"** when a friend gets a kill (the popup shows who it was and their current kill
   streak, like "Kill streak: 4 (DOMINATING!)"), **"An ally has been slain"** when a friend dies
-  to an enemy player (toggle in the settings).
+  to an enemy player (toggle in the settings). With **Friends' kills play their announcer calls** (on by
+  default) a friend's kill plays its real announcer line instead: Double Kill, Killing Spree, Godlike, or one of
+  the pep lines for a plain kill.
 * **Three looks** for the window: **Modern** (the DWD / AWA dark slate), **Blizzard** (dialog border, red
   buttons, gold text) and **Grudge** (blood red, bronze, parchment).
 * **Settings**: look, popup style and size, test buttons, volume (off / 25 / 50 / 75 / 100 %), sound
@@ -179,7 +187,7 @@ The volume setting picks pre-made quieter copies (`Media/Sounds/v75`, `v50`, `v2
 your own files play at full level on the chosen channel, so use the game's volume slider for that channel.
 
 ## Installation
-1. Download **DSD-0.9.3.zip** from [Releases](https://github.com/3mbr4ce/dsd/releases) and put the **`DSD`** folder into `<WoW Forever>/_forever_/Interface/AddOns/`
+1. Download **DSD-3.0.0.zip** from [Releases](https://github.com/3mbr4ce/dsd/releases) and put the **`DSD`** folder into `<WoW Forever>/_forever_/Interface/AddOns/`
    (the folder must contain `DSD.toc` directly).
 2. Start the game, then type `/dsd`.
 

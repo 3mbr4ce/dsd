@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.0.0 (2026-12-18)
+* Profile sheets: a person icon next to every character on the dashboard opens their profile: who they killed
+  most and who killed them most, the class they killed most and the class that killed them most, the average
+  level of the players they killed and of their killers, best zone, first bloods, last fights.
+* Sort every list: click a column title on the Dashboard, Fights or Friends list to sort by it (most to least,
+  click again for least to most). Titles light up on hover; an arrow marks the sorted column.
+* Dashboard: KDA is now the second column, right after the character.
+* Fights: a search bar (player, enemy, zone, class, event; every word must match).
+* Friends' kills can play their real announcer calls (multi-kill, streak or a pep line) instead of the generic
+  "An enemy has been slain". New setting, on by default.
+* Fix: the dashboard's list count was drawn over the "c" of "Sync now"; the list's count and arrows now sit below the list.
+
 ## 0.9.3 (2026-12-13)
 * Wider window (900 px), so the Fights day arrows no longer overlap the list's arrows. Drag the bottom-right
   corner to resize it: lists show more rows and Highlights spreads out. The size is remembered.

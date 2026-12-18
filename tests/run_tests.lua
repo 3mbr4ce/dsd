@@ -121,7 +121,15 @@ check("highlights: streak list", hl.streaks[1] and hl.streaks[1].who == "Ember B
 check("highlights: biggest rumble", hl.rumbleAll and hl.rumbleAll.n >= 4, hl.rumbleAll and hl.rumbleAll.n)
 check("highlights: longest streak", hl.streakAll and hl.streakAll.n == 12)
 check("highlights: top killer", hl.killers[1] and hl.killers[1].who == "Ember Brace" and hl.killers[1].n == 12)
-check("B heard an enemy has been slain for later kills", table.concat(B.played, " "):find("an_enemy_has_been_slain", 1, true))
+check("B heard A's own announcer for later kills", table.concat(B.played, " "):find("godlike", 1, true)
+  and not table.concat(B.played, " "):find("an_enemy_has_been_slain", 1, true))
+do  -- the option off: the generic notification again
+  B.DSDDB.settings.friendAnnouncer = false
+  b.Announce.friendEvent({ id = "Ember Brace-999", who = "Ember Brace", kind = "K", t = B.time(), st = 1, mk = 1, foe = "X Y" })
+  M.advance(4)
+  check("announcer off: an enemy has been slain", table.concat(B.played, " "):find("an_enemy_has_been_slain", 1, true))
+  B.DSDDB.settings.friendAnnouncer = true
+end
 
 -- multi-kill window: a kill after 20 s is not a double kill
 M.advance(30)
@@ -306,6 +314,36 @@ do
   a.UI.selectTab("dashboard")
   check("own: dashboard renders", a.UI.activeTab == "dashboard")
   A.DSDDB.chars["Ember Alt"] = nil
+end
+
+-- 3.0: profile sheets, sortable lists, fights search
+do
+  local pr = a.Core.profile("Ember Brace")
+  check("profile: kills counted", pr.k > 0 and pr.killed[1] ~= nil and pr.killed[1].n >= 1)
+  check("profile: class killed most", pr.classKilled[1] and pr.classKilled[1].name == "ROGUE", pr.classKilled[1] and pr.classKilled[1].name)
+  check("profile: average level", pr.avgKillLevel and pr.avgKillLevel >= 30 and pr.avgKillLevel <= 33, pr.avgKillLevel)
+  check("profile: first bloods", pr.firstBloods >= 1)
+  a.UI.openProfile("Kara Stone")
+  check("profile sheet opens", A.DSDProfile:IsShown())
+  A.DSDProfile:Hide()
+  -- sorting a list by a column, both ways, empty values last
+  local holder = A.CreateFrame("Frame")
+  local L = a.UI.list(holder, 5, 20, { { w = 100, key = "Name", sort = function(x) return x.n end },
+    { w = 50, key = "Num", sort = function(x) return x.v end } }, { header = true, render = function() end })
+  L:SetData({ { n = "b", v = 2 }, { n = "A", v = nil }, { n = "c", v = 9 } })
+  L.headerRow.sorters[2]:Click()
+  check("sort: numbers most to least first", L.data[1].v == 9 and L.data[2].v == 2 and L.data[3].v == nil)
+  L.headerRow.sorters[2]:Click()
+  check("sort: click again reverses, empty still last", L.data[1].v == 2 and L.data[3].v == nil)
+  L.headerRow.sorters[1]:Click()
+  check("sort: text A to Z", L.data[1].n == "A" and L.data[3].n == "c")
+  -- search
+  local r = { who = "Ember Brace", kind = "K", foe = "Grim Tusk", fc = "WARRIOR", z = "Hillsbrad Foothills", allies = { "Sir Helps" } }
+  check("search: enemy", a.UI.fightMatches(r, "grim"))
+  check("search: zone and event together", a.UI.fightMatches(r, "hillsbrad kill"))
+  check("search: ally", a.UI.fightMatches(r, "helps"))
+  check("search: no match", not a.UI.fightMatches(r, "tanaris"))
+  for _, tab in ipairs({ "dashboard", "fights", "highlights", "friends", "settings" }) do a.UI.selectTab(tab) end
 end
 
 -- resizing: pages lay out for a bigger window

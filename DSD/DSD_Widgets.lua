@@ -219,6 +219,36 @@ function UI.list(parent, rows, rowH, columns, opts)
       if col.key then UI.lt(h.cells[i], col.key) end
     end
     lst.headerRow = h
+    -- sortable columns (col.sort = function(item) -> number or string): click a title to sort by it, again to
+    -- reverse. Numbers start most to least, text A to Z. The active column shows an arrow.
+    h.sorters = {}
+    local x = 4
+    for i, col in ipairs(columns) do
+      if col.sort then
+        local b = CreateFrame("Button", nil, h)
+        b:SetPoint("TOPLEFT", h, "TOPLEFT", x - 3, 0)
+        b:SetSize(col.w, rowH)
+        local hi = b:CreateTexture(nil, "HIGHLIGHT")
+        hi:SetAllPoints()
+        hi:SetColorTexture(1, 0.82, 0.3, 0.10)
+        local arrow = b:CreateTexture(nil, "OVERLAY")
+        arrow:SetSize(10, 10)
+        arrow:SetPoint("RIGHT", b, "RIGHT", -2, 0)
+        arrow:Hide()
+        b.arrow = arrow
+        b:SetScript("OnClick", function()
+          if lst.sortCol == i then lst.sortDesc = not lst.sortDesc
+          else
+            lst.sortCol = i
+            local first = lst.rawData and lst.rawData[1]
+            lst.sortDesc = not (first and type(col.sort(first)) == "string")
+          end
+          lst:SetData(lst.rawData, true)
+        end)
+        h.sorters[i] = b
+      end
+      x = x + col.w
+    end
   end
 
   lst.rows = {}
@@ -305,8 +335,39 @@ function UI.list(parent, rows, rowH, columns, opts)
     self:SetHeight(headerH + n * self.rowH + 4)
     self:Render()
   end
+  local function sorted(data)
+    local col = lst.sortCol and columns[lst.sortCol]
+    if lst.headerRow and lst.headerRow.sorters then
+      for i, b in pairs(lst.headerRow.sorters) do
+        if i == lst.sortCol then
+          b.arrow:SetTexture(lst.sortDesc and "Interface\\Buttons\\Arrow-Down-Up" or "Interface\\Buttons\\Arrow-Up-Up")
+          b.arrow:Show()
+        else b.arrow:Hide() end
+      end
+    end
+    if not (col and col.sort) then return data end
+    local keyed = {}
+    for i, item in ipairs(data) do keyed[i] = { item = item, i = i, k = col.sort(item) } end
+    local desc = lst.sortDesc
+    table.sort(keyed, function(a, b)
+      local ka, kb = a.k, b.k
+      if ka == nil and kb == nil then return a.i < b.i end
+      if ka == nil then return false end                 -- empty values always last
+      if kb == nil then return true end
+      if type(ka) ~= type(kb) then ka, kb = tostring(ka), tostring(kb) end
+      if type(ka) == "string" then ka, kb = ka:lower(), kb:lower() end
+      if ka == kb then return a.i < b.i end
+      if desc then return ka > kb end
+      return ka < kb
+    end)
+    local out = {}
+    for i, e in ipairs(keyed) do out[i] = e.item end
+    return out
+  end
+  function lst:SortBy(i, desc) self.sortCol, self.sortDesc = i, desc self:SetData(self.rawData, true) end
   function lst:SetData(data, keepOffset)
-    self.data = data or {}
+    self.rawData = data or {}
+    self.data = sorted(self.rawData)
     if not keepOffset then self.offset = 0 end
     self:Render()
   end

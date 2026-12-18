@@ -13,11 +13,12 @@
 ***
 ## Features
 
-* **Dashboard**: your kills, deaths, assists, KDA, current and best kill streak and rumbles, plus a table of every character in your group with level, XP, class, item level and online status.
+* **Dashboard**: your kills, deaths, assists, KDA, current and best kill streak and rumbles, plus a table of every character in your group with KDA, level, XP, class, item level and online status. Click any column title to sort.
+* **Profile sheets**: the person icon next to every character opens their profile: who they killed most and who killed them most, by player and by class, the average level of the players they killed, their best zone and first bloods.
 * **Your characters together**: your main and alts share all their data, so each one sees the others' kills and stats, and everything your friends sent.
 * **Resizable window**: drag the bottom-right corner, the lists and Highlights grow with it.
 * **Days and calendar**: All time by default. Step through the days or open the calendar to see who got how many kills on any day.
-* **Fights**: every kill, death and assist, yours and your friends'. Click one for the details: killing blow, zone, time, 1v1 or rumble (N vs M), and every ally and enemy around, in class colour with level and class.
+* **Fights**: every kill, death and assist, yours and your friends'. Click one for the details: killing blow, zone, time, 1v1 or rumble (N vs M), and every ally and enemy around, in class colour with level and class. A search bar finds any fight by player, enemy, zone or class.
 ![Fights](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd-03-fights.png)
 
 * **Highlights**: today's first blood, who is on a kill streak right now, the biggest rumble, today's top killers, the longest streak, the enemy your group hunts most, your nemesis and every manual change.
@@ -31,7 +32,7 @@
   * **Death calls** when you die: a male announcer ("You have been slain!") or a female voice that teases you ("Oh honey. No."). Off, male, female or mixed.
   * Prefer quiet? Switch to **WoW sounds** and every voice line becomes one of the game's own sounds.
 ***
-* **Friends' kills and deaths** pop up live: "An enemy has been slain!" with who made the kill and their current kill streak, or "An ally has been slain".
+* **Friends' kills and deaths** pop up live: "An enemy has been slain!" with who made the kill and their current kill streak, or "An ally has been slain". Optionally you hear the friend's real announcer call (Double Kill, Godlike ...) instead.
 * **Kill popups** in three styles (Fire, Modern, Blizzard), with adjustable size, position and duration.
 * **Three looks** for the window: Modern, Blizzard and Grudge.
 * **Settings** for volume, sound channel, what to track, sharing and the minimap button. Your own sound files can replace any voice line.

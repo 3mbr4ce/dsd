@@ -15,7 +15,7 @@ local ADDON, DSD = ...
 local Core = {}
 DSD.Core = Core
 
-DSD.VERSION = "0.9.3"
+DSD.VERSION = "3.0.0"
 DSD.TAGLINE = "Deal Some Death"
 
 ----------------------------------------------------------------------------------------------------
@@ -112,6 +112,7 @@ Core.DEFAULTS = {
   trackAssists = true,
   trackDeaths = true,
   friendPopups = true,
+  friendAnnouncer = true,  -- friends' kills play their real announcer lines (multi-kill, streak, kill line)
   friendSounds = true,      -- "an ally / an enemy has been slain" for friends' deaths and kills
   sync = true,
   deathCalls = "mixed",     -- death calls when you die in world PvP: male (death_01..10), female (death_f_..), mixed, off
@@ -396,6 +397,60 @@ function Core.highlights()
   local function byN(a, b) if a.n ~= b.n then return a.n > b.n end return (a.who or a.name) < (b.who or b.name) end
   table.sort(h.streaks, byN) table.sort(h.killers, byN) table.sort(h.hunted, byN) table.sort(h.nemesis, byN)
   return h
+end
+
+-- a character's profile sheet: who they killed most and who killed them most, by player and by class,
+-- the average level of the players they killed (and of those who killed them), their best zone, first bloods
+function Core.profile(name)
+  local p = { name = name, k = 0, d = 0, a = 0, rumbles = 0, best = DSDDB.best[name] or 0, firstBloods = 0,
+    killed = {}, killedBy = {}, classKilled = {}, classKilledBy = {}, zones = {}, recent = {} }
+  local kills, deaths, zones = {}, {}, {}
+  local ck, cd = {}, {}
+  local lvK, nK, lvD, nD = 0, 0, 0, 0
+  local days = {}
+  for _, r in pairs(DSDDB.records) do
+    if r.who == name and Core.live(r) then
+      p.recent[#p.recent + 1] = r
+      if r.rumble then p.rumbles = p.rumbles + 1 end
+      if r.kind == "K" then
+        p.k = p.k + 1
+        if r.t then days[Core.dayKey(r.t)] = true end
+        if r.foe then
+          kills[r.foe] = kills[r.foe] or { name = r.foe, c = r.fc, n = 0 }
+          kills[r.foe].n = kills[r.foe].n + 1
+        end
+        if r.fc then ck[r.fc] = (ck[r.fc] or 0) + 1 end
+        if r.fl then lvK, nK = lvK + r.fl, nK + 1 end
+        if r.z then zones[r.z] = (zones[r.z] or 0) + 1 end
+      elseif r.kind == "D" then
+        p.d = p.d + 1
+        if r.foe then
+          deaths[r.foe] = deaths[r.foe] or { name = r.foe, c = r.fc, n = 0 }
+          deaths[r.foe].n = deaths[r.foe].n + 1
+        end
+        if r.fc then cd[r.fc] = (cd[r.fc] or 0) + 1 end
+        if r.fl then lvD, nD = lvD + r.fl, nD + 1 end
+      elseif r.kind == "A" then
+        p.a = p.a + 1
+      end
+    end
+  end
+  for day in pairs(days) do
+    local fb = Core.firstBlood(day)
+    if fb and fb.who == name then p.firstBloods = p.firstBloods + 1 end
+  end
+  local function byN(a, b) if a.n ~= b.n then return a.n > b.n end return a.name < b.name end
+  for _, x in pairs(kills) do p.killed[#p.killed + 1] = x end
+  for _, x in pairs(deaths) do p.killedBy[#p.killedBy + 1] = x end
+  for c, n in pairs(ck) do p.classKilled[#p.classKilled + 1] = { name = c, n = n } end
+  for c, n in pairs(cd) do p.classKilledBy[#p.classKilledBy + 1] = { name = c, n = n } end
+  for z, n in pairs(zones) do p.zones[#p.zones + 1] = { name = z, n = n } end
+  table.sort(p.killed, byN) table.sort(p.killedBy, byN) table.sort(p.classKilled, byN)
+  table.sort(p.classKilledBy, byN) table.sort(p.zones, byN)
+  table.sort(p.recent, function(a, b) return (a.t or 0) > (b.t or 0) end)
+  p.avgKillLevel = nK > 0 and (lvK / nK) or nil
+  p.avgDeathLevel = nD > 0 and (lvD / nD) or nil
+  return p
 end
 
 -- manual changes, newest first: records added by hand and removals (for the Highlights log)
