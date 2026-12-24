@@ -1,21 +1,28 @@
 -- DSD: Deal Some Death
--- World PvP tracker for WoW: Forever (Interface 16001): your kills, deaths and assists out in the world, who was in
--- the fight (1v1 or rumble), DotA-style multi-kill and kill-streak announcer with popups, and your friends' kills and
--- stats over hidden addon whispers. /dsd
--- Files: DSD_Style (looks, from DWD), DSD_Widgets (from DWD), DSD_Core (data, detection, streaks),
---        DSD_Sync (friends), DSD_Announce (popups, sounds), DSD_UI (window, minimap), this file (start, slash).
+-- World PvP tracker for WoW: Forever (Interface 16001): your kills, deaths and assists out in the world, a
+-- DotA-style announcer with popups, a hex map of your zones (after Grudgekeeper's War Map, MIT), points, trophies
+-- and a weekly leaderboard with your friends, shared over hidden addon whispers. /dsd
+-- Files: DSD_Locale (English / German), DSD_Theme (looks and parts), DSD_Core (data, detection, streaks),
+--        DSD_HexData + DSD_ZoneArt (Grudgekeeper's map data), DSD_Stats (points, zones, trophies), DSD_Sync (friends),
+--        DSD_Announce (popups, sounds), DSD_Demo (sample data), DSD_Map, DSD_Settings and DSD_UI (the window),
+--        DSD_Options (the game's Options > AddOns page), this file (start, slash commands).
 local ADDON, DSD = ...
 local Core, UI, Announce = DSD.Core, DSD.UI, DSD.Announce
+local L = function(...) return DSD.L(...) end
 
 local function help()
-  UI.say("DSD " .. DSD.VERSION .. " — " .. DSD.TAGLINE)
-  UI.say("/dsd  open or close the dashboard")
-  UI.say("/dsd add First Last  add a friend's character   ·   /dsd remove First Last")
-  UI.say("/dsd friends  ·  /dsd fights  ·  /dsd highlights  ·  /dsd settings  ·  /dsd sync")
-  UI.say("/dsd about  DSD's page in the game's Options > AddOns")
-  UI.say("/dsd test  next pretend kill (announcer)   ·   /dsd sounds  play every voice line")
-  UI.say("/dsd demo  demo mode on or off (made-up data, display only)")
+  UI.say("DSD " .. DSD.VERSION .. " - " .. DSD.TAGLINE)
+  UI.say(L("/dsd  open or close DSD"))
+  UI.say(L("/dsd add First Last  add a friend   /dsd remove First Last  remove one"))
+  UI.say("/dsd home  /dsd map  /dsd fights  /dsd board  /dsd friends  /dsd settings")
+  UI.say(L("/dsd add-fight  add a fight by hand   /dsd sync  ask your friends again"))
+  UI.say(L("/dsd test  a pretend kill   /dsd sounds  every voice line   /dsd files  look for your own sound files"))
+  UI.say(L("/dsd demo  sample data on or off   /dsd about  credits and links"))
 end
+
+local TABS = { home = "home", dashboard = "home", highlights = "home", map = "map", heatmap = "map", fights = "fights",
+  board = "board", leaderboard = "board", trophies = "board", friends = "friends", settings = "settings",
+  options = "settings", config = "settings" }
 
 SLASH_DSD1 = "/dsd"
 SlashCmdList.DSD = function(msg)
@@ -30,20 +37,32 @@ SlashCmdList.DSD = function(msg)
   elseif cmd == "remove" or cmd == "del" then
     if Core.friend(rest) then
       local ok, why = Core.removeFriend(rest)
-      UI.say(ok and (rest .. " removed.") or why) UI.refresh()
-    else UI.say("No friend named " .. rest .. ".") end
-  elseif cmd == "friends" or cmd == "fights" or cmd == "settings" or cmd == "dashboard"
-      or cmd == "highlights" then
-    UI.show(true) UI.selectTab(cmd)
+      UI.say(ok and L("%s removed.", rest) or why) UI.refresh()
+    else UI.say(L("No friend named %s.", rest)) end
+  elseif TABS[cmd] then
+    UI.show(true)
+    if TABS[cmd] == "settings" and DSD.Settings then DSD.Settings.open("general") else UI.selectTab(TABS[cmd]) end
+  elseif cmd == "add-fight" or cmd == "manual" then
+    UI.show(true) UI.openManual()
   elseif cmd == "demo" then
     DSD.Demo.set(not DSD.Demo.on)
-    UI.say(DSD.Demo.on and "Demo mode on (made-up data, display only). /dsd demo again to switch it off."
-      or "Demo mode off: your real data is back.")
+    UI.say(DSD.Demo.on and L("Sample data on: made-up fights and friends. Your real data is safe and still counts.")
+      or L("Sample data off: your real data is back."))
   elseif cmd == "sync" then
-    DSD.Sync.forceAll() UI.say("Asking your friends for their kills and stats.")
-  elseif cmd == "about" or cmd == "options" then DSD.Options.open()
+    DSD.Sync.forceAll() UI.say(L("Asking your friends for their kills and stats."))
+  elseif cmd == "about" then DSD.Options.open()
   elseif cmd == "test" then Announce.testNext()
   elseif cmd == "sounds" then Announce.testAll()
+  elseif cmd == "files" then
+    local files = Announce.scanCustom()
+    local names = {}
+    for _, f in ipairs(files) do names[#names + 1] = f.file:match("[^\\]+$") end
+    UI.say(#files > 0 and L("Own sound files found: %s", table.concat(names, ", "))
+      or L("No own sound files found. New files show only after a full restart of the game."))
+    UI.refresh()
+  elseif cmd == "reset-window" then
+    Core.S().pos = nil
+    if UI.ui.frame then UI.ui.frame:ClearAllPoints() UI.ui.frame:SetPoint("CENTER", UIParent, "CENTER", 0, 40) end
   elseif cmd == "debug" then DSD.debug = not DSD.debug UI.say("debug " .. (DSD.debug and "on" or "off"))
   else help() end
 end
@@ -56,21 +75,18 @@ boot:SetScript("OnEvent", function(self, event, name)
     Core.initDB()
   elseif event == "PLAYER_LOGIN" then
     Core.updateSelf()
-    for _, name in ipairs(Core.cleanOwnFriends()) do
-      UI.say(name .. " is one of your own characters, so it is no longer on your friend list. It still shows on "
-        .. "the dashboard: your characters share their data.")
+    for _, n in ipairs(Core.cleanOwnFriends()) do
+      UI.say(L("%s is one of your own characters, so it is no longer on your friend list. Your characters share their data.", n))
     end
+    Announce.scanCustom()
     UI.create()
     UI.applySettings()
     Core.start()
     DSD.Sync.start()
     DSD.Options.register()
-    -- first start: open the (empty) dashboard so the Add Friend button is right there
-    if not DSDDB.welcomed then
-      DSDDB.welcomed = true
+    -- first start: three quick choices
+    if not Core.S().setupDone then
       UI.show(true)
-      UI.selectTab("dashboard")
-      UI.say("Welcome! Add your friends' characters with \"+ Add Friend\". Type /dsd any time.")
     end
   end
 end)

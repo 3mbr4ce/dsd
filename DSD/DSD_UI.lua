@@ -1,1479 +1,1387 @@
--- DSD: Deal Some Death - the window: Dashboard | Fights | Friends | Settings, the Add Friend box, minimap button
--- Built from the DWD / AWA widgets (DSD_Widgets.lua) and looks (DSD_Style.lua) so it feels like the same suite.
+-- DSD: Deal Some Death - the window (4.0.0), as agreed in the prototype: a top bar with Profile | Home, Map, Fights,
+-- Leaderboard, Friends ... Settings, the profile on the left, and one page at a time. Every page starts with a gold
+-- title and one dim line that says what it is for; anything not obvious has a tooltip. The first start asks three
+-- quick things (language, how much DSD should say, a first friend) and is done.
+-- The Map tab lives in DSD_Map.lua, the Settings tab in DSD_Settings.lua, the parts in DSD_Theme.lua.
 local ADDON, DSD = ...
-local Core, Style, UI, Announce = DSD.Core, DSD.Style, DSD.UI, DSD.Announce
-local L = DSD.L
+local Core, Stats, T = DSD.Core, DSD.Stats, DSD.Theme
+local L = function(...) return DSD.L(...) end
 
+local UI = DSD.UI or {}
+DSD.UI = UI
 local ui = {}
 UI.ui = ui
-UI.MEDIA = "Interface\\AddOns\\DSD\\Media\\"
-UI.W, UI.H = 900, 540          -- default and smallest size; drag the bottom-right corner to make it bigger
-UI.MAX_W, UI.MAX_H = 1600, 1100
-UI.PAGE_W, UI.PAGE_H = 862, 428   -- a page's size in the default window (the layouts grow from there)
-UI.activeTab = "dashboard"
+UI.MEDIA = T.MEDIA
+UI.W, UI.H = 900, 560
+UI.SIDE_W = 196
+UI.TOP_H = 46
 UI.pages = {}
+UI.activeTab = "home"
 
 ----------------------------------------------------------------------------------------------------
--- Formatting
+-- Small helpers
 ----------------------------------------------------------------------------------------------------
+
+function UI.say(msg)
+  local f = DEFAULT_CHAT_FRAME
+  if f then f:AddMessage("|cffffd100DSD:|r " .. L(tostring(msg))) end
+end
 
 function UI.ago(t)
-  if not t then return "--" end
+  if not t then return "-" end
   local d = time() - t
   if d < 0 then d = 0 end
-  if d < 60 then return "just now" end
-  if d < 3600 then return math.floor(d / 60) .. "m ago" end
-  if d < 86400 then return math.floor(d / 3600) .. "h ago" end
-  if d < 86400 * 7 then return math.floor(d / 86400) .. "d ago" end
-  return UI.date(t)
+  if d < 60 then return L("just now") end
+  if d < 3600 then return L("%d min ago", math.floor(d / 60)) end
+  local today = Stats.since("today")
+  if t >= today then return L("%d h ago", math.floor(d / 3600)) end
+  if t >= today - 86400 then return L("Yesterday") end
+  if d < 86400 * 7 then return L("%d days ago", math.floor(d / 86400)) end
+  return date("%d.%m.%Y", t)
 end
 
-local function ratio(s) return string.format("%.2f", Core.ratio(s)) end
-
-local function className(c)
-  return c and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[c] or c or "--"
+function UI.dayTitle(t)
+  local today = Stats.since("today")
+  if t >= today then return L("Today") end
+  if t >= today - 86400 then return L("Yesterday") end
+  return date("%d.%m.%Y", t)
 end
 
-local KIND = { K = "KILL", A = "ASSIST", D = "DEATH" }
-local KIND_COLOR = { K = "emeraldTxt", A = "amberText", D = "redText" }
+local function classOf(who) local c = DSDDB.chars[who] return c and c.class end
+UI.classOf = classOf
 
-----------------------------------------------------------------------------------------------------
--- Window
-----------------------------------------------------------------------------------------------------
-
-local function inset() return Style.isClassic() and 11 or 1 end
+-- the character the sidebar shows (you, or the friend you clicked)
+function UI.profileName() return ui.prof or Core.me() end
 
 function UI.savePosition()
-  local f = ui.frame
-  local point, _, relPoint, x, y = f:GetPoint(1)
-  if point then DSDDB.position = { point = point, relPoint = relPoint, x = x, y = y } end
+  if not ui.frame then return end
+  local p, _, rp, x, y = ui.frame:GetPoint()
+  Core.S().pos = { p = p, rp = rp, x = x, y = y }
+end
+
+----------------------------------------------------------------------------------------------------
+-- The window
+----------------------------------------------------------------------------------------------------
+
+local TABS = { { "home", "Home" }, { "map", "Map" }, { "fights", "Fights" }, { "board", "Leaderboard" }, { "friends", "Friends" } }
+UI.TABS = TABS
+
+local function tabButton(parent, text, onClick)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetHeight(UI.TOP_H - 1)
+  b.bg = b:CreateTexture(nil, "BACKGROUND")
+  b.bg:SetAllPoints()
+  b.line = b:CreateTexture(nil, "ARTWORK")
+  b.line:SetHeight(2)
+  b.line:SetPoint("BOTTOMLEFT") b.line:SetPoint("BOTTOMRIGHT")
+  b.label = T.text(b, 13.5, "dim", "CENTER")
+  b.label:SetPoint("CENTER", 0, 0)
+  b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+  b.hl:SetAllPoints()
+  b.on = false
+  function b:SetOn(on)
+    self.on = on
+    if on then T.solid(self.bg, "hov") T.solid(self.line, "gold") self.line:Show() T.setColor(self.label, "gold")
+    else self.bg:SetColorTexture(0, 0, 0, 0) self.line:Hide() T.setColor(self.label, "dim") end
+    if self.icon then local c = T.C(on and "gold" or "dim") self.icon:SetVertexColor(c[1], c[2], c[3], 1) end
+  end
+  function b:SetLabel(t)
+    self.label:SetText(t)
+    self:SetWidth(math.floor((self.label:GetStringWidth() or 40) + 26 + (self.icon and 20 or 0)))
+  end
+  b:SetScript("OnClick", function() onClick() end)
+  T.paint(function() b.hl:SetColorTexture(T.rgb("hov")) b:SetOn(b.on) end)
+  b:SetLabel(text)
+  return b
+end
+
+function UI.create()
+  if ui.frame then return end
+  local f = CreateFrame("Frame", "DSDMainFrame", UIParent)
+  ui.frame = f
+  f:SetSize(UI.W, UI.H)
+  f:SetFrameStrata("HIGH")
+  f:SetToplevel(true)
+  f:SetClampedToScreen(true)
+  f:SetMovable(true)
+  f:EnableMouse(true)
+  f:Hide()
+  f.bg = f:CreateTexture(nil, "BACKGROUND")
+  f.bg:SetAllPoints()
+  T.paint(function() T.solid(f.bg, "win") end)
+  T.border(f, "edge")
+  f.shadow = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+  f.shadow:SetPoint("TOPLEFT", -6, 6) f.shadow:SetPoint("BOTTOMRIGHT", 6, -10)
+  f.shadow:SetColorTexture(0, 0, 0, 0.45)
+  if UISpecialFrames then table.insert(UISpecialFrames, "DSDMainFrame") end
+  local pos = Core.S().pos
+  if type(pos) == "table" and pos.p then f:SetPoint(pos.p, UIParent, pos.rp or pos.p, pos.x or 0, pos.y or 0)
+  else f:SetPoint("CENTER", UIParent, "CENTER", 0, 40) end
+  f:SetScript("OnHide", function() T.closeMenu() if DSD.Announce and DSD.Announce.moving then DSD.Announce.lock() end end)
+
+  -- the top bar
+  local top = CreateFrame("Frame", nil, f)
+  ui.top = top
+  top:SetPoint("TOPLEFT", 1, -1) top:SetPoint("TOPRIGHT", -1, -1)
+  top:SetHeight(UI.TOP_H)
+  top.bg = top:CreateTexture(nil, "BACKGROUND")
+  top.bg:SetAllPoints()
+  top.line = top:CreateTexture(nil, "BORDER")
+  top.line:SetHeight(1) top.line:SetPoint("BOTTOMLEFT") top.line:SetPoint("BOTTOMRIGHT")
+  T.paint(function() T.solid(top.bg, "head") T.solid(top.line, "line") end)
+  top:EnableMouse(true)
+  top:RegisterForDrag("LeftButton")
+  top:SetScript("OnDragStart", function() f:StartMoving() end)
+  top:SetScript("OnDragStop", function() f:StopMovingOrSizing() UI.savePosition() end)
+  local logo = top:CreateTexture(nil, "ARTWORK")
+  logo:SetTexture(UI.MEDIA .. "Logo")
+  logo:SetSize(32, 32)
+  logo:SetPoint("LEFT", 8, 0)
+
+  ui.profBtn = tabButton(top, "", function() UI.toggleSide() end)
+  ui.profBtn.icon = ui.profBtn:CreateTexture(nil, "ARTWORK")
+  ui.profBtn.icon:SetTexture(UI.MEDIA .. "person")
+  ui.profBtn.icon:SetSize(14, 14)
+  ui.profBtn.label:ClearAllPoints()
+  ui.profBtn.label:SetPoint("CENTER", 9, 0)
+  ui.profBtn.icon:SetPoint("RIGHT", ui.profBtn.label, "LEFT", -6, 0)
+  ui.profBtn:SetPoint("LEFT", logo, "RIGHT", 8, 0)
+  T.tip(ui.profBtn, function() return L("My profile"), L("Show or hide your profile on the left.") end)
+  ui.sep = top:CreateTexture(nil, "ARTWORK")
+  ui.sep:SetSize(1, 26)
+  ui.sep:SetPoint("LEFT", ui.profBtn, "RIGHT", 6, 0)
+  T.paint(function() T.solid(ui.sep, "line") end)
+
+  ui.tabs = {}
+  local prev
+  for i, t in ipairs(TABS) do
+    local b = tabButton(top, t[2], function() UI.selectTab(t[1]) end)
+    b.key = t[1]
+    if i == 1 then b:SetPoint("LEFT", ui.sep, "RIGHT", 6, 0) else b:SetPoint("LEFT", prev, "RIGHT", 0, 0) end
+    ui.tabs[t[1]] = b
+    prev = b
+  end
+  ui.close = T.closeButton(top, 22)
+  ui.close:SetPoint("RIGHT", -10, 0)
+  ui.close.onClick = function() f:Hide() end
+  T.tip(ui.close, function() return L("Close"), L("Open again with the minimap button or /dsd.") end)
+  ui.tabs.settings = tabButton(top, "Settings", function() UI.selectTab("settings") end)
+  ui.tabs.settings:SetPoint("RIGHT", ui.close, "LEFT", -8, 0)
+
+  -- the body: the profile on the left, the page beside it
+  local body = CreateFrame("Frame", nil, f)
+  ui.body = body
+  body:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
+  body:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+  UI.buildSide()
+  ui.pageArea = CreateFrame("Frame", nil, body)
+
+  -- the pages
+  for _, t in ipairs({ "home", "map", "fights", "board", "friends", "settings", "first" }) do
+    local p = CreateFrame("Frame", nil, ui.pageArea)
+    p:SetAllPoints()
+    p:Hide()
+    UI.pages[t] = p
+  end
+  UI.buildHome(UI.pages.home)
+  DSD.Map.build(UI.pages.map, UI)
+  UI.buildFights(UI.pages.fights)
+  UI.buildBoard(UI.pages.board)
+  UI.buildFriends(UI.pages.friends)
+  if DSD.Settings then DSD.Settings.build(UI.pages.settings, UI) end
+  UI.buildFirst(UI.pages.first)
+  UI.buildManual()
+  UI.buildMinimap()
+
+  Core.onChange(function() UI.refresh() end)
+  UI.applySettings()
+  UI.layout()
+end
+
+-- the profile shows on Home by default, and wherever you switch it on
+local sideOn = { home = true }
+function UI.sideShown() return ui.frame and not ui.first and sideOn[UI.activeTab] == true end
+
+function UI.toggleSide()
+  if ui.first then return end
+  sideOn[UI.activeTab] = not sideOn[UI.activeTab]
+  if not sideOn[UI.activeTab] then ui.prof = nil end
+  UI.layout()
+  UI.refresh()
+end
+
+-- show a character's profile in the sidebar (a click on a name)
+function UI.showProfile(name)
+  ui.prof = (name and name ~= Core.me()) and name or nil
+  sideOn[UI.activeTab] = true
+  UI.layout()
+  UI.refresh()
+end
+
+function UI.layout()
+  if not ui.frame then return end
+  local side = UI.sideShown()
+  ui.side:SetShown(side and true or false)
+  ui.pageArea:ClearAllPoints()
+  ui.pageArea:SetPoint("TOPLEFT", ui.body, "TOPLEFT", side and UI.SIDE_W or 0, 0)
+  ui.pageArea:SetPoint("BOTTOMRIGHT", ui.body, "BOTTOMRIGHT", 0, 0)
+  ui.profBtn:SetOn(side and true or false)
+  for key, b in pairs(ui.tabs) do b:SetOn(key == UI.activeTab and not ui.first) end
+  local first = ui.first and true or false
+  ui.profBtn:SetShown(not first)
+  ui.sep:SetShown(not first)
+  for _, b in pairs(ui.tabs) do b:SetShown(not first) end
+end
+
+function UI.pageWidth() return UI.W - 2 - (UI.sideShown() and UI.SIDE_W or 0) end
+
+function UI.selectTab(name)
+  if name == "dashboard" or name == "highlights" then name = "home" end
+  if not UI.pages[name] or name == "first" then return end
+  if ui.first then return end
+  T.closeMenu()
+  UI.activeTab = name
+  if name ~= "home" and name ~= "friends" then ui.prof = nil end
+  for key, p in pairs(UI.pages) do p:SetShown(key == name) end
+  UI.layout()
+  UI.refresh()
 end
 
 function UI.show(v)
   if not ui.frame then UI.create() end
-  if v == nil then v = not ui.frame:IsShown() end
-  if v then ui.frame:Show() UI.refresh() else ui.frame:Hide() end
-end
-
-function UI.selectTab(name)
-  UI.activeTab = name
-  ui.tabs:Select(name)
-  for n, p in pairs(UI.pages) do
-    if n == name then p.frame:Show() else p.frame:Hide() end
+  local f = ui.frame
+  if v == nil then v = not f:IsShown() end
+  if v then
+    f:Show()
+    if not Core.S().setupDone then UI.startFirst() else UI.selectTab(UI.activeTab) end
+  else
+    f:Hide()
   end
-  UI.refresh()
 end
 
+local refreshing = false
 function UI.refresh()
-  if not ui.frame or not ui.frame:IsShown() then return end
-  local p = UI.pages[UI.activeTab]
-  if p and p.refresh then p.refresh() end
-end
-
-local function layout()
-  local f, pad = ui.frame, inset()
-  ui.header:ClearAllPoints()
-  ui.header:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -pad)
-  ui.header:SetPoint("TOPRIGHT", f, "TOPRIGHT", -pad, -pad)
-  ui.content:ClearAllPoints()
-  ui.content:SetPoint("TOPLEFT", ui.tabs, "BOTTOMLEFT", 0, -4)
-  ui.content:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -pad - 8, pad + 8)
-end
-
-function UI.create()
-  if ui.frame then return ui.frame end
-  local template = BackdropTemplateMixin and "BackdropTemplate" or nil
-  local f = Style.panel("Frame", "DSDMainFrame", UIParent, "app", template)
-  local size = DSDDB.size
-  if type(size) == "table" and tonumber(size.w) and tonumber(size.h) then
-    f:SetSize(math.max(UI.W, math.min(UI.MAX_W, size.w)), math.max(UI.H, math.min(UI.MAX_H, size.h)))
-  else
-    f:SetSize(UI.W, UI.H)
-  end
-  f:SetFrameStrata("DIALOG")
-  if f.SetResizable then f:SetResizable(true) end
-  if f.SetResizeBounds then f:SetResizeBounds(UI.W, UI.H, UI.MAX_W, UI.MAX_H)
-  elseif f.SetMinResize then f:SetMinResize(UI.W, UI.H) if f.SetMaxResize then f:SetMaxResize(UI.MAX_W, UI.MAX_H) end end
-  f:SetMovable(true)
-  f:EnableMouse(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetClampedToScreen(true)
-  f:SetScript("OnDragStart", function(self) self:StartMoving() end)
-  f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() UI.savePosition() end)
-  local p = DSDDB.position
-  if type(p) == "table" and p.point then
-    f:SetPoint(p.point, UIParent, p.relPoint or p.point, p.x or 0, p.y or 0)
-  else
-    f:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
-  end
-  -- resize grip, bottom right
-  local grip = CreateFrame("Button", nil, f)
-  grip:SetSize(16, 16)
-  grip:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 3)
-  grip:SetFrameLevel(f:GetFrameLevel() + 30)
-  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-  grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-  grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-  grip:SetScript("OnMouseDown", function() f:StartSizing("BOTTOMRIGHT") end)
-  grip:SetScript("OnMouseUp", function()
-    f:StopMovingOrSizing()
-    DSDDB.size = { w = math.floor(f:GetWidth() + 0.5), h = math.floor(f:GetHeight() + 0.5) }
-    UI.savePosition()
-    UI.refresh()
+  if not ui.frame or not ui.frame:IsShown() or refreshing then return end
+  refreshing = true
+  local ok, err = pcall(function()
+    for _, b in ipairs({ ui.profBtn }) do b:SetLabel(L("Profile")) end
+    for _, t in ipairs(TABS) do ui.tabs[t[1]]:SetLabel(L(t[2])) end
+    ui.tabs.settings:SetLabel(L("Settings"))
+    if UI.sideShown() then UI.refreshSide() end
+    local p = UI.pages[ui.first and "first" or UI.activeTab]
+    if p and p.Refresh then p:Refresh() end
   end)
-  ui.grip = grip
-  f:Hide()
-  tinsert(UISpecialFrames, "DSDMainFrame")     -- ESC closes the dashboard
-  ui.frame = f
-
-  -- header
-  local h = Style.panel("Frame", nil, f, "header")
-  h:SetHeight(46)
-  ui.header = h
-  local icon = h:CreateTexture(nil, "ARTWORK")
-  icon:SetSize(34, 34)
-  icon:SetPoint("LEFT", h, "LEFT", 8, 0)
-  icon:SetTexture(UI.MEDIA .. "Icon")
-  local title = Style.text(h, 16, "amberText")
-  title:SetPoint("TOPLEFT", icon, "TOPRIGHT", 8, -2)
-  title:SetText("DSD")
-  local tag = Style.text(h, 12, "textPri")
-  tag:SetPoint("LEFT", title, "RIGHT", 8, -1)
-  tag:SetText("— " .. DSD.TAGLINE)
-  local sub = Style.text(h, 10, "textMuted")
-  sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
-  sub:SetText("World PvP kills, rumbles and friends  ·  /dsd  ·  v" .. DSD.VERSION)
-
-  local close = UI.button(h, 26, 26, nil, "dangerHover")
-  close:SetLabel("X")
-  close:SetPoint("RIGHT", h, "RIGHT", -8, 0)
-  close:SetScript("OnClick", function() UI.show(false) end)
-  close:SetTooltip("Close (/dsd opens it again)")
-  local add = UI.button(h, 110, 26, "+ Add Friend", "emerald")
-  add:SetPoint("RIGHT", close, "LEFT", -8, 0)
-  add:SetScript("OnClick", function() UI.openAddFriend() end)
-  add:SetTooltip("Add a friend's character. They need DSD too.")
-
-  ui.tabs = UI.tabBar(f, {
-    { key = "Dashboard", value = "dashboard" },
-    { key = "Fights", value = "fights" },
-    { key = "Highlights", value = "highlights" },
-    { key = "Friends", value = "friends" },
-    { key = "Settings", value = "settings" },
-  }, 110, 24, function(v) UI.selectTab(v) end)
-  ui.tabs:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 8, -8)
-
-  ui.content = Style.panel("Frame", nil, f, "well")
-  layout()
-
-  UI.buildDashboard()
-  UI.buildFights()
-  UI.buildHighlights()
-  UI.buildFriends()
-  UI.buildSettings()
-  UI.buildAddFriend()
-  UI.buildManual()
-  UI.buildProfile()
-  UI.buildCalendar()
-
-  Style.onSkinChanged(layout)
-  Core.onChange(UI.refresh)
-  UI.selectTab(UI.activeTab)
-  return f
+  refreshing = false
+  if not ok and DSD.debug then print("DSD UI error: " .. tostring(err)) end
 end
 
-local function newPage(name, refresh)
-  local p = CreateFrame("Frame", nil, ui.content)
-  p:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 10, -10)
-  p:SetPoint("BOTTOMRIGHT", ui.content, "BOTTOMRIGHT", -10, 10)
-  p:Hide()
-  UI.pages[name] = { frame = p, refresh = refresh }
-  -- pages adapt to the window size: page.layout(width, height) when it has one
-  p:SetScript("OnSizeChanged", function(_, w, h)
-    local pg = UI.pages[name]
-    if pg.layout and w and h and w > 0 and h > 0 then pg.layout(w, h) end
-  end)
-  return UI.pages[name]
-end
-
-----------------------------------------------------------------------------------------------------
--- Days: the dashboard and the fights list show all time (UI.day = nil) or one day ("YYYY-MM-DD")
-----------------------------------------------------------------------------------------------------
-
-UI.day = nil
-local navs = {}
-
-function UI.dayLabel(day)
-  if not day then return "All time" end
-  if day == Core.today() then return "Today" end
-  local y, m, d = day:match("^(%d+)-(%d+)-(%d+)$")
-  local t = time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 })
-  if Core.dayKey(time() - 86400) == day then return "Yesterday" end
-  return date("%a %d %b %Y", t)
-end
-
-function UI.setDay(day)
-  UI.day = day
+function UI.applySettings()
+  local s = Core.S()
+  T.setLook(s.look or "modern")
+  if ui.frame then ui.frame:SetScale(math.max(0.6, math.min(1.5, (s.uiScale or 100) / 100))) end
+  UI.applyMinimap()
   UI.refresh()
 end
 
--- step through: All time -> today -> yesterday -> ... (only days with records) -> All time
-function UI.stepDay(dir)
-  local days = Core.days()
-  local list = { false }
-  for _, d in ipairs(days) do list[#list + 1] = d end
-  local idx = 1
-  for i, d in ipairs(list) do if d == (UI.day or false) then idx = i end end
-  idx = idx + dir
-  if idx < 1 then idx = #list elseif idx > #list then idx = 1 end
-  UI.setDay(list[idx] or nil)
+----------------------------------------------------------------------------------------------------
+-- The profile (sidebar)
+----------------------------------------------------------------------------------------------------
+
+function UI.buildSide()
+  local s = CreateFrame("Frame", nil, ui.body)
+  ui.side = s
+  s:SetPoint("TOPLEFT") s:SetPoint("BOTTOMLEFT")
+  s:SetWidth(UI.SIDE_W)
+  s.bg = s:CreateTexture(nil, "BACKGROUND")
+  s.bg:SetAllPoints()
+  s.edge = s:CreateTexture(nil, "BORDER")
+  s.edge:SetWidth(1) s.edge:SetPoint("TOPRIGHT") s.edge:SetPoint("BOTTOMRIGHT")
+  T.paint(function() T.solid(s.bg, "well") T.solid(s.edge, "line") end)
+  local X = 12
+  -- portrait: yours from the game, a friend's class icon
+  s.ring = s:CreateTexture(nil, "ARTWORK", nil, 0)
+  s.ring:SetTexture(UI.MEDIA .. "circle")
+  s.ring:SetSize(50, 50)
+  s.ring:SetPoint("TOPLEFT", X - 2, -10)
+  s.ring:SetVertexColor(0.65, 0.54, 0.29, 1)
+  s.port = s:CreateTexture(nil, "ARTWORK", nil, 1)
+  s.port:SetSize(44, 44)
+  s.port:SetPoint("CENTER", s.ring, "CENTER", 0, 0)
+  if s.CreateMaskTexture then
+    local m = s:CreateMaskTexture()
+    m:SetTexture(UI.MEDIA .. "circle", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    m:SetAllPoints(s.port)
+    s.port:AddMaskTexture(m)
+  end
+  s.cls = T.classIcon(s, 26)
+  s.cls:SetPoint("CENTER", s.ring, "CENTER", 0, 0)
+  s.name = T.text(s, 14, "ink")
+  s.name:SetPoint("TOPLEFT", s.ring, "TOPRIGHT", 8, -8)
+  s.name:SetWidth(UI.SIDE_W - 78)
+  s.lvl = T.text(s, 11.5, "dim")
+  s.lvl:SetPoint("TOPLEFT", s.name, "BOTTOMLEFT", 0, -3)
+  s.xp = T.bar(s, 6, "xp")
+  s.xp:SetPoint("TOPLEFT", s, "TOPLEFT", X, -66)
+  s.xp:SetPoint("RIGHT", s, "RIGHT", -X, 0)
+  T.tip(s.xp, function() return s.xpTip and L("Experience"), s.xpTip end)
+  local y = -84
+  local function head(text)
+    local h = T.text(s, 13, "gold")
+    h:SetPoint("TOPLEFT", X, y)
+    y = y - 19
+    return h
+  end
+  local function kv(label, tipT, tipD)
+    local row = CreateFrame("Frame", nil, s)
+    row:SetHeight(17)
+    row:SetPoint("TOPLEFT", X, y) row:SetPoint("RIGHT", s, "RIGHT", -X, 0)
+    row.k = T.text(row, 12, "dim") row.k:SetPoint("LEFT")
+    row.v = T.text(row, 12, "ink", "RIGHT") row.v:SetPoint("RIGHT")
+    row.label = label
+    if tipT then T.tip(row, function() return L(tipT), L(tipD) end) end
+    y = y - 17
+    return row
+  end
+  s.hAll = head()
+  s.kills = kv("Kills") s.deaths = kv("Deaths") s.assists = kv("Assists")
+  s.points = kv("Points", "Points", "1 point per kill. Streaks and revenge give extra. Enemies far below your level count less.")
+  y = y - 8
+  s.hGoal = head()
+  s.goal = T.text(s, 12, "ink") s.goal:SetPoint("TOPLEFT", X, y) y = y - 16
+  s.goalBar = T.bar(s, 6, "gold") s.goalBar:SetPoint("TOPLEFT", X, y) s.goalBar:SetPoint("RIGHT", s, "RIGHT", -X, 0) y = y - 16
+  s.hRivals = head()
+  s.r1l = T.text(s, 11.5, "dim") s.r1l:SetPoint("TOPLEFT", X, y) y = y - 15
+  s.r1 = T.text(s, 12, "ink") s.r1:SetPoint("TOPLEFT", X, y) s.r1:SetWidth(UI.SIDE_W - 2 * X) y = y - 19
+  s.r2l = T.text(s, 11.5, "dim") s.r2l:SetPoint("TOPLEFT", X, y) y = y - 15
+  s.r2 = T.text(s, 12, "ink") s.r2:SetPoint("TOPLEFT", X, y) s.r2:SetWidth(UI.SIDE_W - 2 * X) y = y - 22
+  s.hZone = head()
+  s.zone = T.text(s, 12, "ink") s.zone:SetPoint("TOPLEFT", X, y) s.zone:SetWidth(UI.SIDE_W - 2 * X) y = y - 22
+  s.back = T.button(s, "", UI.SIDE_W - 2 * X, 24, "btn")
+  s.back:SetPoint("TOPLEFT", X, y - 4)
+  s.back.onClick = function() UI.showProfile(nil) end
 end
 
--- "<  Today  >  Calendar" row; returns the frame (its refresh() updates the label)
-function UI.dayNav(parent)
-  local f = CreateFrame("Frame", nil, parent)
-  f:SetSize(334, 22)
-  local prev = UI.button(f, 22, 20, nil, "slate")
-  prev:SetLabel("<")
-  prev:SetPoint("LEFT", f, "LEFT", 0, 0)
-  prev:SetTooltip("Previous day")
-  local label = Style.text(f, 12, "amberText")
-  label:SetPoint("LEFT", prev, "RIGHT", 6, 0)
-  label:SetWidth(122)
-  label:SetJustifyH("CENTER")
-  local nxt = UI.button(f, 22, 20, nil, "slate")
-  nxt:SetLabel(">")
-  nxt:SetPoint("LEFT", label, "RIGHT", 6, 0)
-  nxt:SetTooltip("Next day")
-  local cal = UI.button(f, 80, 20, "Calendar", "slate")
-  cal:SetPoint("LEFT", nxt, "RIGHT", 6, 0)
-  local all = UI.button(f, 66, 20, "All time", "slate")
-  all:SetPoint("LEFT", cal, "RIGHT", 4, 0)
-  -- "<" goes back in time (older days), ">" forward towards today and then All time
-  prev:SetScript("OnClick", function() UI.stepDay(1) end)
-  nxt:SetScript("OnClick", function() UI.stepDay(-1) end)
-  cal:SetScript("OnClick", function() UI.openCalendar() end)
-  all:SetScript("OnClick", function() UI.setDay(nil) end)
-  function f.refresh()
-    label:SetText(UI.dayLabel(UI.day))
-    all:SetSelected(UI.day == nil)
+function UI.refreshSide()
+  local s = ui.side
+  local me = Core.me()
+  local who = UI.profileName()
+  local mine = who == me
+  local c = DSDDB.chars[who] or {}
+  -- the portrait: yours from the game (not in demo mode), else the class icon
+  local real = mine and not (DSD.Demo and DSD.Demo.swapped) and SetPortraitTexture
+  if real then
+    pcall(SetPortraitTexture, s.port, "player")
+    s.port:Show() s.cls:Hide()
+  else
+    s.port:Hide() s.cls:Show() s.cls:Set(c.class)
   end
-  navs[#navs + 1] = f
-  return f
-end
-
--- a month grid: each day shows the friend group's kills; click a day to open it
-function UI.buildCalendar()
-  local template = BackdropTemplateMixin and "BackdropTemplate" or nil
-  local c = Style.panel("Frame", "DSDCalendar", ui.frame, "app", template)
-  c:SetSize(330, 312)
-  c:SetPoint("TOP", ui.frame, "TOP", 0, -70)
-  c:SetFrameLevel(ui.frame:GetFrameLevel() + 40)
-  c:EnableMouse(true)
-  c:Hide()
-  ui.calendar = c
-  local now = date("*t", time())
-  c.year, c.month = now.year, now.month
-  local prev = UI.button(c, 24, 22, nil, "slate")
-  prev:SetLabel("<")
-  prev:SetPoint("TOPLEFT", c, "TOPLEFT", 14, -14)
-  local nxt = UI.button(c, 24, 22, nil, "slate")
-  nxt:SetLabel(">")
-  nxt:SetPoint("TOPRIGHT", c, "TOPRIGHT", -44, -14)
-  local close = UI.button(c, 24, 22, nil, "dangerHover")
-  close:SetLabel("X")
-  close:SetPoint("TOPRIGHT", c, "TOPRIGHT", -14, -14)
-  close:SetScript("OnClick", function() c:Hide() end)
-  local title = Style.text(c, 13, "amberText")
-  title:SetPoint("TOP", c, "TOP", -15, -18)
-  local WD = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
-  local CW, CH = 42, 36
-  for i, n in ipairs(WD) do
-    local fs = Style.text(c, 9.5, "textMuted")
-    fs:SetPoint("TOPLEFT", c, "TOPLEFT", 14 + (i - 1) * CW, -46)
-    fs:SetWidth(CW - 2)
-    fs:SetJustifyH("CENTER")
-    fs:SetText(n)
-  end
-  c.cells = {}
-  for i = 1, 42 do
-    local col, row = (i - 1) % 7, math.floor((i - 1) / 7)
-    local b = Style.panel("Button", nil, c, "card")
-    b:SetSize(CW - 2, CH - 2)
-    b:SetPoint("TOPLEFT", c, "TOPLEFT", 14 + col * CW, -60 - row * CH)
-    b.num = Style.text(b, 10, "textSec")
-    b.num:SetPoint("TOPLEFT", b, "TOPLEFT", 4, -3)
-    b.kills = Style.text(b, 11, "emeraldTxt")
-    b.kills:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -4, 4)
-    b:SetScript("OnClick", function(self)
-      if self.day then UI.setDay(self.day) c:Hide() end
-    end)
-    b:SetScript("OnEnter", function(self)
-      if not self.day or not GameTooltip then return end
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:SetText(UI.dayLabel(self.day), 1, 0.82, 0)
-      local fb = Core.firstBlood(self.day)
-      if fb then GameTooltip:AddLine("First blood: " .. fb.who .. " on " .. (fb.foe or "?"), 1, 0.3, 0.3) end
-      local kda = Core.kda(self.day)
-      for who, st in pairs(kda) do
-        GameTooltip:AddLine(string.format("%s  K %d  D %d  A %d", who, st.k, st.d, st.a), 1, 1, 1)
-      end
-      GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function(self)
-      if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
-    end)
-    c.cells[i] = b
-  end
-  local hint = Style.text(c, 9.5, "textMuted")
-  hint:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 14, 12)
-  hint:SetText("Green: kills by you and your friends that day. Days run midnight to midnight.")
-  hint:SetWidth(300)
-  hint:SetJustifyH("LEFT")
-
-  function c.refresh()
-    title:SetText(date("%B %Y", time({ year = c.year, month = c.month, day = 1, hour = 12 })))
-    local first = date("*t", time({ year = c.year, month = c.month, day = 1, hour = 12 }))
-    local offset = (first.wday + 5) % 7                       -- Monday first
-    local last = date("*t", time({ year = c.year, month = c.month + 1, day = 0, hour = 12 })).day
-    local kills = {}
-    for _, r in pairs(DSDDB.records) do
-      if r.kind == "K" and r.t and not r.removed then local d = Core.dayKey(r.t) kills[d] = (kills[d] or 0) + 1 end
-    end
-    local today = Core.today()
-    for i, b in ipairs(c.cells) do
-      local dnum = i - offset
-      if dnum >= 1 and dnum <= last then
-        local key = string.format("%04d-%02d-%02d", c.year, c.month, dnum)
-        b.day = key
-        b:Show()
-        b.num:SetText(dnum)
-        b.kills:SetText(kills[key] and tostring(kills[key]) or "")
-        if key == UI.day then Style.setHighlight(b, "amberText")
-        elseif key == today then Style.setHighlight(b, "borderWin")
-        else Style.setHighlight(b, nil) end
-      else
-        b.day = nil
-        b:Hide()
-      end
-    end
-  end
-  prev:SetScript("OnClick", function()
-    c.month = c.month - 1
-    if c.month < 1 then c.month, c.year = 12, c.year - 1 end
-    c.refresh()
-  end)
-  nxt:SetScript("OnClick", function()
-    c.month = c.month + 1
-    if c.month > 12 then c.month, c.year = 1, c.year + 1 end
-    c.refresh()
-  end)
-end
-
-function UI.openCalendar()
-  local c = ui.calendar
-  if UI.day then
-    local y, m = UI.day:match("^(%d+)-(%d+)")
-    c.year, c.month = tonumber(y), tonumber(m)
-  end
-  c.refresh()
-  c:Show()
-end
-
-local function refreshNavs()
-  for _, n in ipairs(navs) do n.refresh() end
-  if ui.calendar and ui.calendar:IsShown() then ui.calendar.refresh() end
+  s.name:SetText(who)
+  s.lvl:SetText(c.level and L("Level %d %s", c.level, T.className(c.class)) or T.className(c.class))
+  local frac = (c.xp and c.xpMax and c.xpMax > 0) and c.xp / c.xpMax or nil
+  s.xp:SetShown(frac ~= nil)
+  s.xp:Set(frac or 0)
+  s.xpTip = frac and c.level and L("%d%% to level %d", math.floor(frac * 100), c.level + 1) or nil
+  local sum = Stats.summary(who, "all")
+  s.hAll:SetText(L("All time"))
+  for _, row in ipairs({ s.kills, s.deaths, s.assists, s.points }) do row.k:SetText(L(row.label)) end
+  s.kills.v:SetText(sum.k) s.deaths.v:SetText(sum.d) s.assists.v:SetText(sum.a)
+  s.points.v:SetText(T.color(sum.pts, "gold"))
+  s.hGoal:SetText(L("Next goal"))
+  local k, goal = Stats.nextGoal(who)
+  s.goal:SetText(L("%d of %d kills", k, goal))
+  s.goalBar:Set(k / goal)
+  s.hRivals:SetText(L("Rivals"))
+  local by, of = Stats.rivals(who)
+  s.r1l:SetText(mine and L("Killed you most") or L("Killed them most"))
+  s.r2l:SetText(mine and L("You killed most") or L("They killed most"))
+  s.r1:SetText(by and (T.classText(by.name, by.c) .. " " .. by.n .. "x") or T.color(L("Nobody yet"), "dim"))
+  s.r2:SetText(of and (T.classText(of.name, of.c) .. " " .. of.n .. "x") or T.color(L("Nobody yet"), "dim"))
+  s.hZone:SetText(L("Best zone"))
+  local bz = Stats.bestZone(who)
+  s.zone:SetText(bz and Stats.zoneName(bz) or T.color(L("No fights yet"), "dim"))
+  s.back:SetLabel(L("Back to my profile"))
+  s.back:SetShown(not mine)
 end
 
 ----------------------------------------------------------------------------------------------------
--- Dashboard: your K / D / A and every character (you and your friends)
+-- Page parts
 ----------------------------------------------------------------------------------------------------
 
-function UI.buildDashboard()
-  local page = newPage("dashboard")
-  local p = page.frame
-  local cards = {}
-  local CARDS = { { "KILLS", "emeraldTxt" }, { "DEATHS", "redText" }, { "ASSISTS", "amberText" },
-    { "KDA", "textPri" }, { "STREAK / BEST", "amberText" }, { "RUMBLES", "textPri" } }
-  local cw = 118
-  for i, c in ipairs(CARDS) do
-    local card = Style.panel("Frame", nil, p, "card")
-    card:SetSize(cw, 54)
-    card:SetPoint("TOPLEFT", p, "TOPLEFT", (i - 1) * (cw + 6), 0)
-    card.cap = UI.label(card, c[1], 9.5, "textMuted")
-    card.cap:SetPoint("TOPLEFT", card, "TOPLEFT", 8, -7)
-    card.val = Style.text(card, 19, c[2])
-    card.val:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 8, 7)
-    cards[i] = card
-  end
+local PERIODS = { "today", "week", "month", "all" }
+local function periodLabels() return { L("Today"), L("Week"), L("Month"), L("All time") } end
 
-  local nav = UI.dayNav(p)
-  nav:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -64)
-  local fbLine = Style.text(p, 10.5, "textSec")
-  fbLine:SetPoint("LEFT", nav, "LEFT", 380, 0)
-  fbLine:SetWidth(250)
-  fbLine:SetJustifyH("LEFT")
-  if fbLine.SetWordWrap then fbLine:SetWordWrap(false) end
-  local sync = UI.button(p, 90, 20, "Sync now", "slate")
-  sync:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -64)
-  sync:SetScript("OnClick", function()
-    if DSD.Sync then DSD.Sync.forceAll() end
-    UI.say("Asking your friends for their kills and stats.")
+-- four tiles: kills, deaths, assists, streak
+local function tiles(page, anchorY)
+  local row = CreateFrame("Frame", nil, page)
+  row:SetHeight(58)
+  row:SetPoint("TOPLEFT", page, "TOPLEFT", 14, anchorY)
+  row:SetPoint("TOPRIGHT", page, "TOPRIGHT", -14, anchorY)
+  row.cards = {}
+  local tips = { { "Kills", "Enemy players you landed the killing blow on." },
+    { "Deaths", "Times an enemy player killed you. Falling does not count." },
+    { "Assists", "You helped, someone else got the killing blow." }, { "Kill streak", "Kills in a row without dying." } }
+  for i = 1, 4 do
+    local c = T.card(row)
+    c.label = T.text(c, 12, "dim") c.label:SetPoint("TOPLEFT", 10, -8)
+    c.value = T.text(c, 26, i == 4 and "gold" or "ink") c.value:SetPoint("TOPLEFT", c.label, "BOTTOMLEFT", 0, -3)
+    T.tip(c, function() return L(tips[i][1]), L(tips[i][2]) end)
+    row.cards[i] = c
+  end
+  row:SetScript("OnSizeChanged", function(self, w)
+    w = w or self:GetWidth()
+    local cw = (w - 3 * 8) / 4
+    for i, c in ipairs(self.cards) do
+      c:ClearAllPoints()
+      c:SetPoint("TOPLEFT", self, "TOPLEFT", (i - 1) * (cw + 8), 0)
+      c:SetSize(cw, 58)
+    end
   end)
-
-  local function xpPct(it)
-    return (it.c.xp and it.c.xpMax and it.c.xpMax > 0) and (it.c.xp / it.c.xpMax) or nil
+  function row:Set(k, d, a, st, best)
+    local labels = { L("Kills"), L("Deaths"), L("Assists"), best and L("Best streak") or L("Streak right now") }
+    local vals = { k, d, a, st }
+    for i, c in ipairs(self.cards) do c.label:SetText(labels[i]) c.value:SetText(vals[i]) end
   end
-  local function best(it) return UI.day and (it.s.best or 0) or (DSDDB.best[it.name] or 0) end
-  local function status(it)
-    if it.me or (it.f and it.f.online) then return 2e12 end
-    if it.alt then return it.c.seen or 0 end
-    return it.f and it.f.lastSeen or nil
+  return row
+end
+
+-- a line of a fight: its mark, "You killed <name>", how long ago
+local function fightRow(parent, w)
+  local r = CreateFrame("Button", nil, parent)
+  r:SetHeight(25)
+  r.mark = T.mark(r, 11)
+  r.mark:SetPoint("LEFT", 8, 0)
+  r.text = T.text(r, 12.5, "ink")
+  r.text:SetPoint("LEFT", r.mark, "RIGHT", 9, 0)
+  r.when = T.text(r, 12, "dim", "RIGHT")
+  r.when:SetPoint("RIGHT", -8, 0)
+  r.text:SetPoint("RIGHT", r.when, "LEFT", -6, 0)
+  r.bg = r:CreateTexture(nil, "BACKGROUND")
+  r.bg:SetAllPoints()
+  r.bg:SetColorTexture(0, 0, 0, 0)
+  r.line = r:CreateTexture(nil, "BORDER")
+  r.line:SetHeight(1) r.line:SetPoint("BOTTOMLEFT") r.line:SetPoint("BOTTOMRIGHT")
+  r.line:SetColorTexture(1, 1, 1, 0.045)
+  r.hl = r:CreateTexture(nil, "HIGHLIGHT")
+  r.hl:SetAllPoints()
+  T.paint(function() r.hl:SetColorTexture(T.rgb("hov")) end)
+  function r:SetFight(rec, selected)
+    self.rec = rec
+    local kind = rec.kind == "K" and "kill" or rec.kind == "A" and "assist" or "death"
+    self.mark:Kind(kind)
+    local name = T.classText(rec.foe or "?", rec.fc)
+    local text = rec.kind == "K" and L("You killed %s", name) or rec.kind == "A" and L("You helped kill %s", name)
+      or L("You died to %s", name)
+    if rec.who ~= Core.me() then text = text .. T.color("  (" .. rec.who .. ")", "dim") end
+    self.text:SetText(text)
+    self.when:SetText(UI.ago(rec.t))
+    if selected then T.solid(self.bg, "sel") else self.bg:SetColorTexture(0, 0, 0, 0) end
   end
-  local COLS = { { w = 196, key = "Character", sort = function(it) return it.name end },
-    { w = 50, key = "KDA", justify = "CENTER", sort = function(it) return Core.ratio(it.s) end },
-    { w = 38, key = "Lv", justify = "CENTER", sort = function(it) return it.c.level end },
-    { w = 62, key = "XP", justify = "CENTER", sort = xpPct },
-    { w = 84, key = "Class", sort = function(it) return it.c.class and className(it.c.class) or nil end },
-    { w = 40, key = "K", justify = "CENTER", sort = function(it) return it.s.k end },
-    { w = 40, key = "D", justify = "CENTER", sort = function(it) return it.s.d end },
-    { w = 40, key = "A", justify = "CENTER", sort = function(it) return it.s.a end },
-    { w = 44, key = "Best", justify = "CENTER", sort = best },
-    { w = 52, key = "iLvl", justify = "CENTER", sort = function(it) return it.c.ilvl end },
-    { w = 96, key = "Status", sort = status } }
-  local lst = UI.list(p, 40, 21, COLS, {
-    header = true,
-    arrowsBelow = true,          -- above the list sits the Sync now button
-    onRowCreated = function(row)
-      -- the profile button: a small person icon at the end of the name column
-      local pb = CreateFrame("Button", nil, row)
-      pb:SetSize(16, 16)
-      pb:SetPoint("LEFT", row, "LEFT", 4 + 196 - 22, 0)
-      local tex = pb:CreateTexture(nil, "ARTWORK")
-      tex:SetAllPoints()
-      tex:SetTexture("Interface\\FriendsFrame\\UI-Toast-FriendOnlineIcon")
-      tex:SetVertexColor(0.95, 0.8, 0.45)
-      local hl = pb:CreateTexture(nil, "HIGHLIGHT")
-      hl:SetAllPoints()
-      hl:SetTexture("Interface\\FriendsFrame\\UI-Toast-FriendOnlineIcon")
-      hl:SetBlendMode("ADD")
-      pb:SetScript("OnClick", function() if row.item then UI.openProfile(row.item.name) end end)
-      pb:SetScript("OnEnter", function(self)
-        if not GameTooltip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Profile", 1, 0.82, 0)
-        GameTooltip:AddLine("Who they killed and who killed them most, classes, levels.", 1, 1, 1, true)
-        GameTooltip:Show()
-      end)
-      pb:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-      row.profile = pb
-      row.cells[1]:SetWidth(196 - 28)
-    end,
-    render = function(row, it)
-      local c = row.cells
-      c[1]:SetText(Announce.classColored(it.name, it.c.class) .. (it.me and "  |cff94a3b8(you)|r" or it.alt and "  |cff94a3b8(your alt)|r" or "")
-        .. (it.fb and "  |cffff4040FB|r" or ""))
-      c[2]:SetText(ratio(it.s))
-      c[3]:SetText(it.c.level or "--")
-      c[4]:SetText(xpPct(it) and string.format("%d%%", xpPct(it) * 100) or "--")
-      c[5]:SetText(className(it.c.class))
-      c[6]:SetText(it.s.k) c[7]:SetText(it.s.d) c[8]:SetText(it.s.a)
-      c[9]:SetText(best(it))
-      c[10]:SetText(it.c.ilvl or "--")
-      if it.me then c[11]:SetText("|cff34d399online|r")
-      elseif it.alt then c[11]:SetText(it.c.seen and ("played " .. UI.ago(it.c.seen)) or "your alt")
-      elseif it.f and it.f.online then c[11]:SetText("|cff34d399online|r")
-      elseif it.f and it.f.lastSeen then c[11]:SetText(UI.ago(it.f.lastSeen))
-      else c[11]:SetText("|cff64748bnot connected|r") end
-    end,
-    tooltip = function(it)
-      local c = it.c
-      local lines = { it.name }
-      if c.guild then lines[#lines + 1] = "<" .. c.guild .. ">" end
-      if c.xp and c.xpMax then lines[#lines + 1] = string.format("XP: %s / %s", c.xp, c.xpMax) end
-      if c.hk then lines[#lines + 1] = "Honorable kills (game): " .. c.hk end
-      lines[#lines + 1] = string.format("K %d  D %d  A %d  ·  rumbles %d", it.s.k, it.s.d, it.s.a, it.s.rumbles)
-      if c.ver then lines[#lines + 1] = "DSD " .. c.ver end
-      return table.concat(lines, "\n")
-    end,
-  })
-  lst:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -88)
-  lst:SetPoint("RIGHT", p, "RIGHT", 0, 0)
-  lst:SetVisibleRows(11)
-  page.layout = function(w, h) lst:SetVisibleRows(11 + math.floor((h - UI.PAGE_H) / 21)) end
+  return r
+end
+UI.fightRow = fightRow
 
-  -- first start: nobody to show yet
-  local empty = Style.panel("Frame", nil, lst, "card")
-  empty:SetPoint("TOPLEFT", lst, "TOPLEFT", 40, -(21 * 2 + 20))
-  empty:SetPoint("RIGHT", lst, "RIGHT", -40, 0)
-  empty:SetHeight(150)
-  empty:SetFrameLevel(lst:GetFrameLevel() + 5)
-  local et = Style.text(empty, 15, "amberText")
-  et:SetPoint("TOP", empty, "TOP", 0, -18)
-  et:SetText("No friends connected yet")
-  local eb = Style.text(empty, 11, "textSec")
-  eb:SetPoint("TOP", et, "BOTTOM", 0, -8)
-  eb:SetWidth(520)
-  eb:SetText("Add the characters of your friends who also run DSD. Their kills, deaths, assists, levels and XP "
-    .. "show up here, and you see their kill streaks pop up live while you play.")
-  local eadd = UI.button(empty, 160, 28, "+ Add Friend", "emerald")
-  eadd:SetPoint("BOTTOM", empty, "BOTTOM", 0, 16)
-  eadd:SetScript("OnClick", function() UI.openAddFriend() end)
+-- your own fights: this character and your others (newest first)
+function UI.myFights(filter)
+  return Core.records(function(r)
+    return (r.kind == "K" or r.kind == "D" or r.kind == "A") and Core.isOwn(r.who) and (not filter or filter(r))
+  end)
+end
 
-  page.refresh = function()
-    Core.updateSelf()
-    refreshNavs()
-    local day = UI.day
-    local kda = Core.kda(day)
+----------------------------------------------------------------------------------------------------
+-- Home
+----------------------------------------------------------------------------------------------------
+
+function UI.buildHome(page)
+  page.period = 1
+  page.title, page.desc = T.heading(page)
+  page.title:SetPoint("TOPLEFT", 14, -12)
+  page.seg = T.seg(page, periodLabels(), function(i) page.period = i page:Refresh() end)
+  page.seg:SetPoint("TOPRIGHT", -14, -14)
+  page.tiles = tiles(page, -54)
+
+  -- friends
+  page.fh = T.text(page, 13.5, "gold")
+  page.fh:SetPoint("TOPLEFT", 14, -126)
+  page.fhint = T.text(page, 12, "dim")
+  page.fhint:SetPoint("LEFT", page.fh, "RIGHT", 6, 0)
+  page.add = T.button(page, "", nil, 24, "btn")
+  page.add:SetPoint("TOPRIGHT", -14, -120)
+  page.add.onClick = function() UI.selectTab("friends") end
+  page.scroll = T.scroll(page)
+  page.scroll:SetPoint("TOPLEFT", 14, -150)
+  page.scroll:SetPoint("RIGHT", page, "RIGHT", -14, 0)
+  page.scroll:SetHeight(22 + 5 * 25)
+  page.table = T.table(page.scroll.child, {
+    { key = "who", title = function() return L("Name") end, kind = "who", width = 200, sort = true, desc = false },
+    { key = "lvl", title = function() return L("Level") end, kind = "xp", width = 64, justify = "CENTER", sort = true },
+    { key = "k", title = function() return L("Kills") end, width = 62, justify = "CENTER", sort = true },
+    { key = "d", title = function() return L("Deaths") end, width = 62, justify = "CENTER", sort = true },
+    { key = "a", title = function() return L("Assists") end, width = 62, justify = "CENTER", sort = true },
+    { key = "kd", title = function() return L("K/D") end, width = 62, justify = "CENTER", sort = true,
+      tip = { L("K/D"), L("Kills divided by deaths. Above 1 means you win more than you lose.") } },
+    { key = "status", title = function() return L("Status") end, width = 110 },
+  }, 25)
+  page.table:SetPoint("TOPLEFT") page.table:SetPoint("TOPRIGHT")
+
+  -- latest fights and highlights
+  page.lh = T.text(page, 13.5, "gold")
+  page.hh = T.text(page, 13.5, "gold")
+  page.lrows, page.hrows = {}, {}
+  for i = 1, 3 do
+    local r = fightRow(page)
+    r:SetScript("OnClick", function(self) UI.openFight(self.rec) end)
+    page.lrows[i] = r
+    local h = CreateFrame("Frame", nil, page)
+    h:SetHeight(25)
+    h.k = T.text(h, 12, "dim") h.k:SetPoint("LEFT", 8, 0) h.k:SetWidth(100)
+    h.n = T.text(h, 12.5, "ink") h.n:SetPoint("LEFT", h.k, "RIGHT", 4, 0)
+    h.v = T.text(h, 12.5, "ink", "RIGHT") h.v:SetPoint("RIGHT", -8, 0)
+    h.line = h:CreateTexture(nil, "BORDER")
+    h.line:SetHeight(1) h.line:SetPoint("BOTTOMLEFT") h.line:SetPoint("BOTTOMRIGHT")
+    h.line:SetColorTexture(1, 1, 1, 0.045)
+    page.hrows[i] = h
+  end
+  page.none = T.text(page, 12, "dim")
+  page.hnone = T.text(page, 12, "dim")
+
+  -- the first day: steps instead of numbers
+  page.steps = T.card(page)
+  page.steps:SetPoint("TOPLEFT", 14, -122)
+  page.steps:SetPoint("RIGHT", page, "RIGHT", -14, 0)
+  page.steps:SetHeight(3 * 58 + 8)
+  page.stepRows = {}
+  local stepDefs = {
+    { "Win a fight in the open world", "DSD counts every enemy player you kill. You do not need to press anything." },
+    { "Add your friends", "They need DSD too, and they need to add you." },
+    { "Hear the announcer", "Play a call now and check the volume." },
+  }
+  for i, d in ipairs(stepDefs) do
+    local ctl
+    if i == 1 then ctl = T.text(page.steps, 12, "dim", "RIGHT") ctl:SetWidth(90)
+    elseif i == 2 then ctl = T.button(page.steps, "", nil, 24, "go") ctl.onClick = function() UI.selectTab("friends") end
+    else ctl = T.button(page.steps, "", nil, 24, "btn") ctl.onClick = function() DSD.Announce.testCall("mega_kill") end end
+    local r = T.settingRow(page.steps, 600, "", "", ctl, 58)
+    r:SetPoint("TOPLEFT", 0, -4 - (i - 1) * 58)
+    r:SetPoint("RIGHT", page.steps, "RIGHT", 0, 0)
+    r.def, r.ctl = d, ctl
+    page.stepRows[i] = r
+  end
+  page.foot = T.text(page, 12, "dim")
+  page.foot:SetPoint("BOTTOMLEFT", 14, 14)
+
+  function page:Layout()
+    local w = UI.pageWidth()
+    local colW = (w - 28 - 18) / 2
+    self.lh:ClearAllPoints()
+    self.lh:SetPoint("TOPLEFT", self, "TOPLEFT", 14, -310)
+    self.hh:ClearAllPoints()
+    self.hh:SetPoint("TOPLEFT", self, "TOPLEFT", 14 + colW + 18, -310)
+    for i = 1, 3 do
+      local r, h = self.lrows[i], self.hrows[i]
+      r:ClearAllPoints()
+      r:SetPoint("TOPLEFT", self, "TOPLEFT", 14, -330 - (i - 1) * 25)
+      r:SetWidth(colW)
+      h:ClearAllPoints()
+      h:SetPoint("TOPLEFT", self, "TOPLEFT", 14 + colW + 18, -330 - (i - 1) * 25)
+      h:SetWidth(colW)
+    end
+    self.none:ClearAllPoints() self.none:SetPoint("TOPLEFT", self.lrows[1], "TOPLEFT", 8, -6)
+    self.hnone:ClearAllPoints() self.hnone:SetPoint("TOPLEFT", self.hrows[1], "TOPLEFT", 8, -6)
+    -- the name column takes what is left
+    local fixed = 64 + 62 * 4 + 110
+    self.table.cols[1].width = math.max(150, w - 28 - fixed - 6)
+  end
+
+  function page:Refresh()
+    self:Layout()
     local me = Core.me()
-    local zero = { k = 0, d = 0, a = 0, rumbles = 0, best = 0 }
-    local mine = kda[me] or zero
-    cards[1].val:SetText(mine.k)
-    cards[2].val:SetText(mine.d)
-    cards[3].val:SetText(mine.a)
-    cards[4].val:SetText(ratio(mine))
-    if day then
-      UI.plain(cards[5].cap, "BEST STREAK")
-      cards[5].val:SetText(mine.best or 0)
-    else
-      UI.plain(cards[5].cap, "STREAK / BEST")
-      cards[5].val:SetText(Core.myStreak() .. " / " .. (DSDDB.best[me] or 0))
-    end
-    cards[6].val:SetText(mine.rumbles)
-    local fb = Core.firstBlood(day or Core.today())
-    if fb then
-      fbLine:SetText("|cffff4040First blood|r " .. (day and "" or "today ") .. date("%H:%M", fb.t) .. ": "
-        .. fb.who .. " on " .. Announce.classColored(fb.foe or "?", fb.fc))
-    else
-      fbLine:SetText(day and "No first blood that day" or "No first blood yet today")
-    end
-    local data = { { name = me, me = true, c = DSDDB.chars[me] or {}, s = kda[me] or zero } }
-    for _, name in ipairs(Core.alts()) do
-      data[#data + 1] = { name = name, alt = true, c = DSDDB.chars[name] or {}, s = kda[name] or zero }
-    end
-    local friends = Core.friendList()
-    for _, fr in ipairs(friends) do
-      if not Core.isOwn(fr.name) then
-      data[#data + 1] = { name = fr.name, f = fr, c = DSDDB.chars[fr.name] or {}, s = kda[fr.name] or zero }
+    local period = PERIODS[self.period]
+    self.seg:SetLabels(periodLabels())
+    self.seg:Set(self.period)
+    self.seg:ClearAllPoints() self.seg:SetPoint("TOPRIGHT", self, "TOPRIGHT", -14, -14)
+    local empty = #UI.myFights() == 0
+    -- tiles
+    local sum = Stats.summary(me, period)
+    if self.period == 1 then self.tiles:Set(sum.k, sum.d, sum.a, Core.myStreak())
+    else self.tiles:Set(sum.k, sum.d, sum.a, sum.best, true) end
+    for _, x in ipairs({ self.fh, self.fhint, self.add, self.scroll, self.lh, self.hh, self.none, self.hnone }) do x:SetShown(not empty) end
+    for i = 1, 3 do self.lrows[i]:SetShown(false) self.hrows[i]:SetShown(false) end
+    self.steps:SetShown(empty)
+    self.seg:SetShown(not empty)
+    self.foot:SetShown(empty)
+    if empty then
+      self.title:SetText(L("Ready for your first fight"))
+      self.desc:SetText(L("DSD is running. Your numbers show up here by themselves."))
+      for i, r in ipairs(self.stepRows) do
+        r.title:SetText(L(r.def[1])) r.desc:SetText(L(r.def[2]))
       end
-    end
-    if day then
-      for _, it in ipairs(data) do it.fb = fb and fb.who == it.name end
-      table.sort(data, function(a, b)
-        if a.s.k ~= b.s.k then return a.s.k > b.s.k end
-        if Core.ratio(a.s) ~= Core.ratio(b.s) then return Core.ratio(a.s) > Core.ratio(b.s) end
-        return a.name < b.name
-      end)
-    end
-    lst:SetData(data, true)
-    if #friends == 0 and #Core.alts() == 0 then empty:Show() else empty:Hide() end
-  end
-end
-
-----------------------------------------------------------------------------------------------------
--- Fights: every kill, death and assist, with who was in the fight
-----------------------------------------------------------------------------------------------------
-
-function UI.buildFights()
-  local page = newPage("fights")
-  local p = page.frame
-  local filter = "all"
-  local selected
-
-  local bar = UI.tabBar(p, {
-    { key = "All", value = "all" }, { key = "Mine", value = "mine" },
-    { key = "Friends", value = "friends" }, { key = "Rumbles", value = "rumbles" },
-  }, 80, 20, function(v) filter = v UI.refresh() end)
-  bar:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-  bar:Select("all")
-  local nav = UI.dayNav(p)
-  nav:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
-
-  local COLS = { { w = 72, key = "When", sort = function(r) return r.t end },
-    { w = 112, key = "Who", sort = function(r) return r.who end },
-    { w = 54, key = "Event", sort = function(r) return KIND[r.kind] or r.kind end },
-    { w = 126, key = "Enemy", sort = function(r) return r.foe end },
-    { w = 60, key = "Fight", justify = "CENTER", sort = function(r) return 1 + #(r.allies or {}) + math.max(#(r.enemies or {}), 1) end } }
-  local lst = UI.list(p, 50, 21, COLS, {
-    header = true,
-    render = function(row, r)
-      local c = row.cells
-      c[1]:SetText(UI.ago(r.t))
-      c[2]:SetText(r.who or "?")
-      local fb = r.kind == "K" and r.t and Core.firstBlood(Core.dayKey(r.t))
-      c[3]:SetText(((fb and fb.id == r.id) and "FIRST" or (KIND[r.kind] or r.kind)) .. (r.man and "*" or ""))
-      Style.setColor(c[3], KIND_COLOR[r.kind] or "textPri")
-      c[4]:SetText(Announce.classColored(r.foe or "?", r.fc))
-      c[5]:SetText(r.rumble and string.format("|cfffcd34d%dv%d|r", 1 + #(r.allies or {}), #(r.enemies or {})) or "1v1")
-      if r == selected then Style.setRole(row, "rowSel") else Style.setRole(row, (row.index % 2 == 0) and "rowEven" or "rowOdd") end
-    end,
-    onClick = function(r) selected = r UI.refresh() end,
-  })
-  lst:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -58)
-  lst:SetWidth(440)
-  lst:SetVisibleRows(15)
-
-  -- search: any word of a player name, enemy, zone, class or event ("rogue", "hillsbrad", "assist")
-  local search = Style.panel("EditBox", nil, p, "track")
-  search.noOpacity = true
-  Style.applyPanel(search)
-  search:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -28)
-  search:SetSize(300, 22)
-  search:SetAutoFocus(false)
-  search:SetMaxLetters(40)
-  search:SetTextInsets(6, 22, 0, 0)
-  search:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 11, "")
-  search:SetTextColor(1, 1, 1, 1)
-  local hint = Style.text(search, 11, "textMuted")
-  hint:SetPoint("LEFT", search, "LEFT", 7, 0)
-  hint:SetText("Search fights: name, enemy, zone, class ...")
-  local clear = UI.button(search, 18, 18, nil, "slate")
-  clear:SetLabel("x")
-  clear:SetPoint("RIGHT", search, "RIGHT", -2, 0)
-  clear:Hide()
-  UI.fightSearch = ""
-  search:SetScript("OnTextChanged", function(self)
-    UI.fightSearch = (self:GetText() or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
-    if UI.fightSearch == "" then hint:Show() clear:Hide() else hint:Hide() clear:Show() end
-    UI.refresh()
-  end)
-  search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-  search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-  clear:SetScript("OnClick", function() search:SetText("") search:ClearFocus() end)
-  page.search = search
-
-  page.layout = function(w, h)
-    lst:SetWidth(440 + math.floor(math.max(0, w - UI.PAGE_W) * 0.4))
-    search:SetWidth(300 + math.floor(math.max(0, w - UI.PAGE_W) * 0.4))
-    lst:SetVisibleRows(15 + math.floor((h - UI.PAGE_H) / 21))
-  end
-  lst:SetEmptyText("No world PvP yet. Kills, deaths and assists out in the world land here.")
-  local star = Style.text(p, 9.5, "textMuted")
-  star:SetPoint("TOPLEFT", lst, "BOTTOMLEFT", 0, -4)
-  star:SetText("* added by hand (manual entry)")
-
-  -- detail
-  local d = Style.panel("Frame", nil, p, "card")
-  d:SetPoint("TOPLEFT", lst, "TOPRIGHT", 8, 0)
-  d:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
-  d.title = Style.text(d, 16, "amberText")
-  d.title:SetPoint("TOPLEFT", d, "TOPLEFT", 12, -12)
-  d.body = Style.text(d, 11, "textPri")
-  d.body:SetPoint("TOPLEFT", d.title, "BOTTOMLEFT", 0, -10)
-  d.body:SetPoint("RIGHT", d, "RIGHT", -12, 0)
-  d.body:SetJustifyH("LEFT")
-  d.body:SetJustifyV("TOP")
-  if d.body.SetSpacing then d.body:SetSpacing(3) end
-
-  -- one line per player: name in class colour, then level and class ("Lv 34 Warrior")
-  local function roster(t, info, fallback)
-    local out = {}
-    for _, n in ipairs(t or {}) do
-      local x = info and info[n] or {}
-      local extra = {}
-      if x.l and x.l > 0 then extra[#extra + 1] = "Lv " .. x.l end
-      if x.c then extra[#extra + 1] = className(x.c) end
-      out[#out + 1] = "  " .. Announce.classColored(n, x.c)
-        .. (#extra > 0 and ("  |cff94a3b8" .. table.concat(extra, " ") .. "|r") or "")
-    end
-    if #out == 0 then return fallback or "  none seen" end
-    return table.concat(out, "\n")
-  end
-
-  local function detail(r)
-    if not r then
-      d.title:SetText("Fight details")
-      d.body:SetText("|cff94a3b8Click a fight on the left.\n\nDSD notes every player around you in a fight: "
-        .. "enemies, and friendly players who were fighting too. More than you against one enemy is a rumble.|r")
+      self.stepRows[1].ctl:SetText(L("Waiting"))
+      self.stepRows[2].ctl:SetLabel(L("Add friend"))
+      self.stepRows[3].ctl:SetLabel(L("Test"))
+      self.foot:SetText(L("Everything else, like language, sound and popups, is in Settings."))
+      self.tiles:Set(0, 0, 0, 0)
       return
     end
-    local enemies = r.enemies or {}
-    local allies = r.allies or {}
-    local fightType = r.rumble and string.format("|cfffcd34dRumble|r: %d vs %d", 1 + #allies, #enemies) or "1v1"
-    local lines = {}
+    self.title:SetText(L(({ "Today", "This week", "This month", "All time" })[self.period]))
+    self.desc:SetText(L("Your open-world fights and how your friends are doing."))
+    self.fh:SetText(L("Friends"))
+    self.fhint:SetText(L("Click a name to see the profile"))
+    self.add:SetLabel(L("Add friend"))
+    -- the friends table (you first)
+    local data = {}
+    local prof = UI.profileName()
+    for _, who in ipairs(Stats.people()) do
+      local s = Stats.summary(who, period)
+      local c = DSDDB.chars[who] or {}
+      local status
+      if who == me then status = { L("You"), "dim" }
+      elseif Core.isOwn(who) then status = { L("Your character"), "dim" }
+      else
+        local f = Core.friend(who)
+        if f and f.online then status = { L("Online"), "up" }
+        elseif f and f.lastSeen then status = { UI.ago(f.lastSeen), "dim" }
+        else status = { L("Not seen yet"), "dim" } end
+      end
+      local kd = s.k / math.max(1, s.d)
+      data[#data + 1] = {
+        cells = { who = { who, c.class }, lvl = { c.level or "-", (c.xp and c.xpMax and c.xpMax > 0) and c.xp / c.xpMax or nil },
+          k = s.k, d = s.d, a = s.a, kd = (s.k + s.d > 0) and { string.format("%.2f", kd), T.kdKey(kd) } or { "-", "dim" },
+          status = status },
+        sort = { who = who, lvl = c.level or 0, kd = (s.k + s.d > 0) and kd or -1 },
+        selected = UI.sideShown() and who == prof,
+        onClick = function() UI.showProfile(who) end,
+      }
+    end
+    local n = self.table:SetData(data)
+    self.scroll.child:SetHeight(self.table:GetHeight())
+    self.scroll:SetHeight(math.min(22 + 5 * 25, 22 + n * 25))
+    self.scroll:Update()
+    -- latest fights
+    self.lh:SetText(L("Your latest fights"))
+    local recs = UI.myFights()
+    for i = 1, 3 do
+      if recs[i] then self.lrows[i]:SetFight(recs[i]) self.lrows[i]:Show() end
+    end
+    -- highlights
+    self.hh:SetText(L("Highlights"))
+    local hl = Stats.highlights(period)
+    for i = 1, 3 do
+      local h, x = self.hrows[i], hl[i]
+      if x then
+        h.k:SetText(L(x[1]))
+        h.n:SetText(T.classText(x[2], classOf(x[2])))
+        h.v:SetText(x.at and L("at %s", x[3]) or x[3])
+        h:Show()
+      end
+    end
+    self.none:SetText(#recs == 0 and L("No fights yet") or "")
+    self.hnone:SetText(#hl == 0 and L("Nothing yet in this time.") or "")
+  end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Fights
+----------------------------------------------------------------------------------------------------
+
+local KINDS = { false, "K", "D", "A" }
+
+function UI.buildFights(page)
+  page.filter, page.query, page.sel = 1, "", nil
+  page.title, page.desc = T.heading(page)
+  page.title:SetPoint("TOPLEFT", 14, -12)
+  page.search = T.input(page, 190, "")
+  page.search:SetPoint("TOPRIGHT", -14, -14)
+  page.search.onChange = function(text) page.query = text page:Refresh() end
+  page.seg = T.seg(page, { "All", "Kills", "Deaths", "Assists" }, function(i) page.filter = i page:Refresh() end)
+  page.seg:SetPoint("RIGHT", page.search, "LEFT", -8, 0)
+
+  page.list = T.scroll(page)
+  page.list:SetPoint("TOPLEFT", 14, -54)
+  page.list:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -320, 12)
+  page.rows, page.heads = {}, {}
+
+  -- the fight's card
+  local c = T.card(page)
+  page.card = c
+  c:SetPoint("TOPRIGHT", page, "TOPRIGHT", -14, -54)
+  c:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -14, 12)
+  c:SetWidth(294)
+  c.title = T.text(c, 17, "up") c.title:SetPoint("TOPLEFT", 12, -12)
+  c.where = T.text(c, 12, "dim") c.where:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -3)
+  c.where:SetWidth(270)
+  c.hEnemy = T.text(c, 13.5, "gold") c.hEnemy:SetPoint("TOPLEFT", 12, -66)
+  c.enemy = T.who(c, 18) c.enemy:SetPoint("TOPLEFT", 12, -86)
+  c.elvl = T.text(c, 12, "dim") c.elvl:SetPoint("TOPLEFT", 12, -108)
+  c.hFight = T.text(c, 13.5, "gold") c.hFight:SetPoint("TOPLEFT", 12, -138)
+  c.fight = T.wrap(T.text(c, 12, "ink"), 270) c.fight:SetPoint("TOPLEFT", 12, -157)
+  c.fight:SetJustifyV("TOP")
+  c.hSpecial = T.text(c, 13.5, "gold") c.hSpecial:SetPoint("TOPLEFT", c.fight, "BOTTOMLEFT", 0, -14)
+  c.special = T.wrap(T.text(c, 12, "ink"), 270) c.special:SetPoint("TOPLEFT", c.hSpecial, "BOTTOMLEFT", 0, -5)
+  c.special:SetJustifyV("TOP")
+  c.map = T.button(c, "", nil, 24, "btn")
+  c.map:SetPoint("BOTTOMLEFT", 12, 12)
+  c.map.onClick = function()
+    local r = page.sel
+    local id = r and Stats.zoneOf(r)
+    if id then UI.pages.map:OpenZone(id, 4) UI.selectTab("map") end
+  end
+  c.remove = T.button(c, "", nil, 24, "quiet")
+  c.remove:SetPoint("BOTTOMRIGHT", -12, 14)
+  c.remove.onClick = function()
+    local r = page.sel
+    if r then
+      local ok, why = Core.removeManual(r.id)
+      if not ok then UI.say(why) else page.sel = nil end
+      UI.refresh()
+    end
+  end
+  c.empty = T.text(c, 12, "dim") c.empty:SetPoint("TOPLEFT", 12, -14)
+  page.empty = T.text(page, 12, "dim")
+  page.empty:SetPoint("TOPLEFT", page.list, "TOPLEFT", 8, -8)
+
+  function page:Card(r)
+    local parts = { c.title, c.where, c.hEnemy, c.enemy, c.elvl, c.hFight, c.fight, c.hSpecial, c.special, c.map, c.remove }
+    for _, x in ipairs(parts) do x:SetShown(r ~= nil) end
+    c.empty:SetShown(r == nil)
+    c.empty:SetText(L("Click a fight to see more."))
+    if not r then return end
+    local kind = r.kind == "K" and "Kill" or r.kind == "A" and "Assist" or "Death"
+    c.title:SetText(L(kind) .. (r.man and T.color("  " .. L("(added by hand)"), "dim") or ""))
+    T.setColor(c.title, r.kind == "K" and "kill" or r.kind == "A" and "assist" or "death")
+    c.where:SetText(Stats.recordZone(r) .. ", " .. UI.ago(r.t))
+    c.hEnemy:SetText(L("Enemy"))
+    c.enemy:Set(r.foe or "?", r.fc)
+    c.elvl:SetText(r.fl and L("Level %s %s", r.fl > 0 and r.fl or "??", T.className(r.fc)) or T.className(r.fc))
+    c.hFight:SetText(L("Players in the fight"))
+    local nA, nE = 1 + #(r.allies or {}), math.max(1, #(r.enemies or {}))
+    local fight = string.format("%d vs %d", nA, nE)
+    if #(r.allies or {}) > 0 then fight = fight .. "\n" .. L("With %s", table.concat(r.allies, ", ")) end
+    if r.kind == "A" and r.by then fight = fight .. "\n" .. L("Killed by %s", r.by) end
+    c.fight:SetText(fight)
+    -- what was special about it
+    local info = Stats.info(r)
+    local sp = {}
     if r.kind == "K" then
-      d.title:SetText(r.who .. " killed " .. (r.foe or "?"))
-      lines[#lines + 1] = "Killing blow: " .. r.who
-    elseif r.kind == "A" then
-      d.title:SetText(r.who .. " assisted on " .. (r.foe or "?"))
-      lines[#lines + 1] = "Killing blow: " .. (r.by or "someone else")
-    else
-      d.title:SetText(r.who .. " was slain")
-      lines[#lines + 1] = "Killed by: " .. Announce.classColored(r.foe or "?", r.fc)
+      local fb = Core.firstBlood(Core.dayKey(r.t))
+      if fb and fb.id == r.id then sp[#sp + 1] = L("First blood of the day") end
+      if (r.st or 0) >= 3 then sp[#sp + 1] = DSD.Announce.streakText(r) end
+      if (r.mk or 1) >= 2 then sp[#sp + 1] = L("%d kills in a row", r.mk) end
+      if info.goliath then sp[#sp + 1] = L("David vs Goliath") end
+      if info.revenge then sp[#sp + 1] = L("Revenge on your nemesis") end
+      if info.liberated then sp[#sp + 1] = L("Won back %s", Stats.zoneName(info.liberated)) end
+      if info.grey then sp[#sp + 1] = L("Grey kill (far below your level)") end
+      sp[#sp + 1] = L("Points: %d", info.pts or 0)
+    elseif r.kind == "D" then
+      if (info.nemesis or 0) >= Stats.NEMESIS_AT then sp[#sp + 1] = L("Nemesis: killed you %d times", info.nemesis) end
+      if info.lowfail then sp[#sp + 1] = L("Low-level fail") end
     end
-    lines[#lines + 1] = "Enemy: " .. Announce.foeText(r)
-    lines[#lines + 1] = "Where: " .. (r.z or "?") .. (r.sub and r.sub ~= "" and (" - " .. r.sub) or "")
-    lines[#lines + 1] = "When: " .. UI.date(r.t) .. "  (" .. UI.ago(r.t) .. ")"
-    lines[#lines + 1] = "Fight: " .. fightType
-    local fb = r.kind == "K" and r.t and Core.firstBlood(Core.dayKey(r.t))
-    if fb and fb.id == r.id then lines[#lines + 1] = "|cffff4040First blood of " .. UI.dayLabel(Core.dayKey(r.t)) .. "|r" end
-    if r.kind == "K" and r.st then
-      lines[#lines + 1] = string.format("Streak: %d  ·  kills in a row: %d", r.st, r.mk or 1)
-    end
-    lines[#lines + 1] = ""
-    lines[#lines + 1] = "|cff34d399On " .. r.who .. "'s side (fighting):|r"
-    lines[#lines + 1] = "  " .. r.who .. (#allies > 0 and ("\n" .. roster(allies, r.info)) or "")
-    lines[#lines + 1] = ""
-    lines[#lines + 1] = string.format("|cfff87171Enemies around (%d):|r", math.max(#enemies, 1))
-    local info = r.info or {}
-    if r.foe and not info[r.foe] and (r.fc or r.fl) then info[r.foe] = { c = r.fc, l = r.fl } end
-    lines[#lines + 1] = roster(#enemies > 0 and enemies or { r.foe or "?" }, info)
-    if r.man then
-      lines[#lines + 1] = ""
-      lines[#lines + 1] = "|cfffcd34dManual entry: " .. r.who .. " added this by hand.|r"
-    end
-    if r.via then
-      lines[#lines + 1] = ""
-      lines[#lines + 1] = "|cff64748bReceived from " .. r.via .. " (relayed)|r"
-    end
-    lines[#lines + 1] = ""
-    lines[#lines + 1] = "|cff64748b" .. r.id .. "|r"
-    d.body:SetText(table.concat(lines, "\n"))
+    if r.tm then sp[#sp + 1] = L("Team kill with %s", r.tm) end
+    c.hSpecial:SetShown(#sp > 0)
+    c.hSpecial:SetText(L("Special"))
+    c.special:SetText(table.concat(sp, "\n"))
+    c.map:SetLabel(L("Show on map"))
+    c.map:SetEnabledLook(Stats.zoneOf(r) ~= nil)
+    c.remove:SetLabel(L("Remove"))
+    c.remove:SetShown(r.who == Core.me() and not (DSD.Demo and DSD.Demo.swapped))
+    T.tip(c.remove, function() return L("Remove"), L("Takes this fight out of your numbers, for your friends too.") end)
   end
 
-  page.refresh = function()
-    local me = Core.me()
-    refreshNavs()
-    local day = UI.day
-    local data = Core.records(function(r)
-      if day and not (r.t and Core.dayKey(r.t) == day) then return false end
-      if filter == "mine" and r.who ~= me then return false end
-      if filter == "friends" and r.who == me then return false end
-      if filter == "rumbles" and not r.rumble then return false end
-      if UI.fightSearch ~= "" and not UI.fightMatches(r, UI.fightSearch) then return false end
+  function page:Refresh()
+    self.title:SetText(L("Fights"))
+    self.desc:SetText(L("Every open-world fight. Click one to see more."))
+    self.search:SetHint(L("Search a player or zone"))
+    self.seg:SetLabels({ L("All"), L("Kills"), L("Deaths"), L("Assists") })
+    self.seg:Set(self.filter)
+    self.seg:ClearAllPoints() self.seg:SetPoint("RIGHT", self.search, "LEFT", -8, 0)
+    local want = KINDS[self.filter]
+    local q = (self.query or ""):lower()
+    local recs = UI.myFights(function(r)
+      if want and r.kind ~= want then return false end
+      if q ~= "" then
+        local hay = ((r.foe or "") .. " " .. (r.z or "") .. " " .. Stats.recordZone(r)):lower()
+        if not hay:find(q, 1, true) then return false end
+      end
       return true
     end)
-    lst:SetData(data, true)
-    detail(selected)
+    while #recs > 400 do table.remove(recs) end
+    local child = self.list.child
+    local y, n, h, lastDay = 0, 0, 0, nil
+    for _, r in ipairs(recs) do
+      local day = UI.dayTitle(r.t or 0)
+      if day ~= lastDay then
+        h = h + 1
+        local hd = self.heads[h] or T.text(child, 12, "dim")
+        self.heads[h] = hd
+        hd:ClearAllPoints()
+        hd:SetPoint("TOPLEFT", child, "TOPLEFT", 8, -(y + 8))
+        hd:SetText(day)
+        hd:Show()
+        y = y + 26
+        lastDay = day
+      end
+      n = n + 1
+      local row = self.rows[n]
+      if not row then
+        row = fightRow(child)
+        row:SetScript("OnClick", function(rw) page.sel = rw.rec page:Refresh() end)
+        self.rows[n] = row
+      end
+      row:ClearAllPoints()
+      row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -y)
+      row:SetPoint("RIGHT", child, "RIGHT", -6, 0)
+      row:SetFight(r, self.sel and self.sel.id == r.id)
+      row:Show()
+      y = y + 25
+    end
+    for i = n + 1, #self.rows do self.rows[i]:Hide() end
+    for i = h + 1, #self.heads do self.heads[i]:Hide() end
+    child:SetHeight(math.max(1, y))
+    self.list:Update()
+    self.empty:SetShown(n == 0)
+    self.empty:SetText((q ~= "" or want) and L("Nothing found. Try another name or filter.") or L("No fights yet"))
+    if self.sel and not DSDDB.records[self.sel.id] then self.sel = nil end
+    if not self.sel and recs[1] then self.sel = recs[1] if self.rows[1] then self.rows[1]:SetFight(recs[1], true) end end
+    self:Card(self.sel and Core.live(self.sel) and self.sel or nil)
   end
+end
+
+-- open a fight on the Fights tab
+function UI.openFight(r)
+  UI.selectTab("fights")
+  UI.pages.fights.sel = r
+  UI.pages.fights:Refresh()
 end
 
 ----------------------------------------------------------------------------------------------------
--- Highlights: the day's first blood, who is on a streak right now, the biggest rumbles and other records
+-- Leaderboard: This week | Trophies | Classes
 ----------------------------------------------------------------------------------------------------
 
-function UI.buildHighlights()
-  local page = newPage("highlights")
-  local p = page.frame
+function UI.buildBoard(page)
+  page.view = 1
+  page.title, page.desc = T.heading(page)
+  page.title:SetPoint("TOPLEFT", 14, -12)
+  page.seg = T.seg(page, { "This week", "Trophies", "Classes" }, function(i) page.view = i page:Refresh() end)
+  page.seg:SetPoint("TOPRIGHT", -14, -14)
 
-  local function box(title, color, x, y, w, hgt)
-    local b = Style.panel("Frame", nil, p, "card")
-    b:SetSize(w, hgt)
-    b:SetPoint("TOPLEFT", p, "TOPLEFT", x, y)
-    b.cap = UI.label(b, title, 9.5, color)
-    b.cap:SetPoint("TOPLEFT", b, "TOPLEFT", 10, -8)
-    b.body = Style.text(b, 11, "textPri")
-    b.body:SetPoint("TOPLEFT", b.cap, "BOTTOMLEFT", 0, -6)
-    b.body:SetPoint("RIGHT", b, "RIGHT", -10, 0)
-    b.body:SetJustifyH("LEFT")
-    b.body:SetJustifyV("TOP")
-    if b.body.SetSpacing then b.body:SetSpacing(2) end
-    return b
+  -- This week
+  local wk = CreateFrame("Frame", nil, page)
+  page.week = wk
+  wk:SetPoint("TOPLEFT", 14, -54) wk:SetPoint("BOTTOMRIGHT", -14, 12)
+  wk.card = T.card(wk)
+  wk.card:SetPoint("TOPLEFT") wk.card:SetPoint("TOPRIGHT")
+  wk.rows = {}
+  for i = 1, 8 do
+    local r = CreateFrame("Button", nil, wk.card)
+    r:SetHeight(26)
+    r:SetPoint("TOPLEFT", 10, -6 - (i - 1) * 26) r:SetPoint("RIGHT", wk.card, "RIGHT", -10, 0)
+    r.rank = T.text(r, 15, "dim") r.rank:SetPoint("LEFT", 0, 0) r.rank:SetWidth(18)
+    r.who = T.who(r, 18) r.who:SetPoint("LEFT", 26, 0)
+    r.bar = T.bar(r, 12, "barOff")
+    r.bar:SetPoint("LEFT", r, "LEFT", 190, 0) r.bar:SetPoint("RIGHT", r, "RIGHT", -40, 0)
+    r.pts = T.text(r, 12.5, "ink", "RIGHT") r.pts:SetPoint("RIGHT", 0, 0)
+    r:SetScript("OnClick", function(self) if self.name then UI.selectTab("home") UI.showProfile(self.name) end end)
+    wk.rows[i] = r
+  end
+  wk.bh = T.text(wk, 13.5, "gold")
+  wk.all = T.button(wk, "", nil, 20, "quiet")
+  wk.all.onClick = function() page.view = 2 page:Refresh() end
+  wk.tiles = {}
+  for i = 1, 4 do
+    local c = T.card(wk)
+    c:SetHeight(62)
+    c.k = T.text(c, 12, "dim") c.k:SetPoint("TOPLEFT", 10, -8)
+    c.n = T.text(c, 12.5, "ink") c.n:SetPoint("TOPLEFT", c.k, "BOTTOMLEFT", 0, -4)
+    c.v = T.text(c, 12.5, "ink") c.v:SetPoint("TOPLEFT", c.n, "BOTTOMLEFT", 0, -3)
+    wk.tiles[i] = c
+  end
+  wk.ch = T.card(wk) wk.bo = T.card(wk)
+  for _, c in ipairs({ wk.ch, wk.bo }) do
+    c:SetHeight(76)
+    c.h = T.text(c, 13.5, "gold") c.h:SetPoint("TOPLEFT", 10, -8)
+    c.t = T.text(c, 12.5, "ink") c.t:SetPoint("TOPLEFT", c.h, "BOTTOMLEFT", 0, -5) c.t:SetPoint("RIGHT", -10, 0)
+    c.bar = T.bar(c, 5, "gold") c.bar:SetPoint("TOPLEFT", c.t, "BOTTOMLEFT", 0, -6) c.bar:SetPoint("RIGHT", -10, 0)
+    c.d = T.text(c, 12, "dim") c.d:SetPoint("BOTTOMLEFT", 10, 8)
   end
 
-  local GAP = 8
-  local fb = box("FIRST BLOOD TODAY", "redText", 0, 0, 100, 62)
-  local boxes = {
-    streaks = box("ON A KILL STREAK NOW", "amberText", 0, 0, 100, 100),
-    rumble = box("BIGGEST RUMBLE", "amberText", 0, 0, 100, 100),
-    killers = box("TOP KILLERS TODAY", "emeraldTxt", 0, 0, 100, 100),
-    longest = box("LONGEST KILL STREAK", "amberText", 0, 0, 100, 100),
-    hunted = box("MOST HUNTED ENEMY", "emeraldTxt", 0, 0, 100, 100),
-    nemesis = box("NEMESIS (KILLED US MOST)", "redText", 0, 0, 100, 100),
-    manual = box("MANUAL CHANGES (ADDED OR REMOVED BY HAND)", "amberText", 0, 0, 100, 76),
-  }
-  local GRID = { { "streaks", "rumble" }, { "killers", "longest" }, { "hunted", "nemesis" } }
-  local manualLines = 4
-  page.layout = function(w, h)
-    local W = math.floor((w - GAP) / 2)
-    local manualH = 76 + math.max(0, math.floor((h - UI.PAGE_H) / 3))
-    local H = math.floor((h - 70 - manualH - 3 * GAP) / 3)
-    fb:SetSize(w, 62)
-    for row, pair in ipairs(GRID) do
-      for col, key in ipairs(pair) do
-        local b = boxes[key]
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", p, "TOPLEFT", (col - 1) * (W + GAP), -70 - (row - 1) * (H + GAP))
-        b:SetSize(W, H)
+  -- Trophies
+  local tr = CreateFrame("Frame", nil, page)
+  page.troph = tr
+  tr:SetPoint("TOPLEFT", 14, -54) tr:SetPoint("BOTTOMRIGHT", -14, 12)
+  tr.cols = {}
+  for i = 1, 3 do
+    local col = CreateFrame("Frame", nil, tr)
+    col.h = T.text(col, 13.5, "gold") col.h:SetPoint("TOPLEFT", 0, 0)
+    col.d = T.text(col, 11.5, "dim") col.d:SetPoint("TOPLEFT", col.h, "BOTTOMLEFT", 0, -2)
+    col.cards = {}
+    tr.cols[i] = col
+  end
+  local function cupCard(col, n)
+    local c = col.cards[n]
+    if c then return c end
+    c = T.card(col)
+    c:SetHeight(50)
+    c:SetPoint("TOPLEFT", col, "TOPLEFT", 0, -36 - (n - 1) * 55)
+    c:SetPoint("RIGHT", col, "RIGHT", 0, 0)
+    c.t = T.text(c, 12.5, "ink") c.t:SetPoint("TOPLEFT", 9, -6)
+    c.r = T.text(c, 11.5, "ink", "RIGHT") c.r:SetPoint("TOPRIGHT", -9, -6)
+    c.d = T.text(c, 11.5, "dim") c.d:SetPoint("TOPLEFT", c.t, "BOTTOMLEFT", 0, -2)
+    c.x = T.text(c, 11.5, "ink") c.x:SetPoint("TOPLEFT", c.d, "BOTTOMLEFT", 0, -2)
+    c.bar = T.bar(c, 4, "gold") c.bar:SetPoint("BOTTOMLEFT", 9, 6) c.bar:SetPoint("BOTTOMRIGHT", -9, 6)
+    col.cards[n] = c
+    return c
+  end
+
+  -- Classes
+  page.classes = T.table(page, {
+    { key = "cls", title = function() return L("Class") end, kind = "who", width = 190 },
+    { key = "k", title = function() return L("You killed them") end, kind = "bar", width = 260 },
+    { key = "d", title = function() return L("They killed you") end, kind = "bar", width = 260 },
+    { key = "kd", title = function() return L("K/D") end, width = 60, justify = "CENTER" },
+  }, 34)
+  page.classes:SetPoint("TOPLEFT", 14, -54) page.classes:SetPoint("RIGHT", -14, 0)
+  page.cnone = T.text(page, 12, "dim")
+  page.cnone:SetPoint("TOPLEFT", 22, -84)
+
+  function page:Refresh()
+    local w = UI.pageWidth() - 28
+    self.seg:SetLabels({ L("This week"), L("Trophies"), L("Classes") })
+    self.seg:Set(self.view)
+    self.seg:ClearAllPoints() self.seg:SetPoint("TOPRIGHT", self, "TOPRIGHT", -14, -14)
+    self.title:SetText(L("Leaderboard"))
+    self.week:SetShown(self.view == 1)
+    self.troph:SetShown(self.view == 2)
+    self.classes:SetShown(self.view == 3)
+    self.cnone:SetShown(false)
+    local S = Core.S()
+    if self.view == 1 then
+      self.desc:SetText(L("Points this week. A new round starts every Monday."))
+      local board = Stats.weekBoard()
+      local top = math.max(1, board[1] and board[1].pts or 1)
+      local n = math.min(#board, #wk.rows)
+      for i, r in ipairs(wk.rows) do
+        local b = board[i]
+        if b then
+          r.name = b.who
+          r.rank:SetText(i) T.setColor(r.rank, i == 1 and "gold" or "dim")
+          r.who:Set(b.who, classOf(b.who))
+          r.bar:Set(b.pts / top, i == 1 and "gold" or "barOff")
+          r.pts:SetText(b.pts)
+          r:Show()
+        else r:Hide() r.name = nil end
       end
-    end
-    boxes.manual:ClearAllPoints()
-    boxes.manual:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -70 - 3 * (H + GAP))
-    boxes.manual:SetSize(w, manualH)
-    manualLines = math.max(4, math.floor((manualH - 26) / 13))
-  end
-  page.layout(UI.PAGE_W, UI.PAGE_H)
-
-  local function who(name)
-    return Announce.classColored(name, (DSDDB.chars[name] or {}).class)
-  end
-  local function muted(t) return "|cff94a3b8" .. t .. "|r" end
-  local function top(list, fmt, n)
-    local out = {}
-    for i = 1, math.min(n or 4, #list) do out[#out + 1] = fmt(i, list[i]) end
-    return out
-  end
-  local function rumbleLine(label, c)
-    if not c then return label .. muted("none yet") end
-    local r = c.r
-    local verb = r.kind == "K" and (" killed " .. Announce.classColored(r.foe or "?", r.fc)) or (" died to " ..
-      Announce.classColored(r.foe or "?", r.fc))
-    return label .. string.format("|cfffcd34d%d players|r (%d vs %d)  ", c.n, 1 + #(r.allies or {}),
-      math.max(#(r.enemies or {}), 1)) .. "\n   " .. who(r.who) .. verb .. muted("  " .. (r.z or "") .. ", " .. UI.ago(r.t))
-  end
-  local function streakLine(label, c)
-    if not c then return label .. muted("none yet") end
-    return label .. "|cfffcd34d" .. c.n .. "|r by " .. who(c.r.who) .. muted("  " .. UI.ago(c.r.t))
-  end
-
-  page.refresh = function()
-    local h = Core.highlights()
-    if h.firstBlood then
-      local r = h.firstBlood
-      fb.body:SetText(who(r.who) .. " drew first blood on " .. Announce.foeText(r)
-        .. muted("  ·  " .. date("%H:%M", r.t) .. (r.z and ("  ·  " .. r.z) or "")))
+      wk.card:SetHeight(12 + n * 26)
+      local y = -(12 + n * 26) - 12
+      wk.bh:ClearAllPoints() wk.bh:SetPoint("TOPLEFT", wk, "TOPLEFT", 0, y)
+      wk.bh:SetText(L("Best of the week"))
+      wk.all:ClearAllPoints() wk.all:SetPoint("TOPRIGHT", wk, "TOPRIGHT", 0, y + 2)
+      wk.all:SetLabel(L("All trophies"), true)
+      T.setColor(wk.all.label, "gold")
+      local best = Stats.weekBest()
+      local defs = { { "Longest streak", best.streak }, { "Best K/D", best.kd }, { "Most assists", best.assists }, { "Most deaths", best.deaths } }
+      local tw = (w - 3 * 8) / 4
+      for i, c in ipairs(wk.tiles) do
+        c:ClearAllPoints()
+        c:SetPoint("TOPLEFT", wk, "TOPLEFT", (i - 1) * (tw + 8), y - 20)
+        c:SetWidth(tw)
+        local d = defs[i]
+        c.k:SetText(L(d[1]))
+        if d[2] then c.n:SetText(T.classText(d[2].who, classOf(d[2].who))) c.v:SetText(d[2].text)
+        else c.n:SetText(T.color(L("Nobody yet"), "dim")) c.v:SetText("") end
+      end
+      y = y - 20 - 62 - 10
+      local cards = {}
+      if S.weekly then cards[#cards + 1] = wk.ch end
+      if S.bounty then cards[#cards + 1] = wk.bo end
+      wk.ch:Hide() wk.bo:Hide()
+      local cw = #cards > 0 and (w - (#cards - 1) * 8) / #cards or w
+      for i, c in ipairs(cards) do
+        c:ClearAllPoints()
+        c:SetPoint("TOPLEFT", wk, "TOPLEFT", (i - 1) * (cw + 8), y)
+        c:SetWidth(cw)
+        c:Show()
+      end
+      if S.weekly then
+        local q = Stats.weekly()
+        wk.ch.h:SetText(L("Weekly challenge"))
+        wk.ch.t:SetText(L(q.text))
+        wk.ch.bar:Set(q.cur / q.goal) wk.ch.bar:Show()
+        wk.ch.d:SetText(q.cur >= q.goal and T.color(L("Done"), "up") or L("%d of %d done", q.cur, q.goal))
+      end
+      if S.bounty then
+        local b = Stats.bounty()
+        wk.bo.h:SetText(L("Bounty"))
+        wk.bo.bar:Hide()
+        if b then
+          wk.bo.t:SetText(L("Kill %s", T.classText(b.foe, b.c)))
+          wk.bo.d:SetText(b.claimedBy and T.color(L("Claimed by %s", b.claimedBy), "up")
+            or L("Killed your group %d times this week", b.n))
+        else
+          wk.bo.t:SetText(L("No bounty yet."))
+          wk.bo.d:SetText(L("An enemy who kills your group 3 times this week gets one."))
+        end
+      end
+    elseif self.view == 2 then
+      self.desc:SetText(L("Cups to fight over and goals to reach."))
+      local cw = (w - 2 * 12) / 3
+      local heads = { { "Cups", "One holder, until a friend does better" }, { "Forever", "Yours once you reach the goal" },
+        { "Just for fun", "Not everybody wants these" } }
+      for i, col in ipairs(tr.cols) do
+        col:ClearAllPoints()
+        col:SetPoint("TOPLEFT", tr, "TOPLEFT", (i - 1) * (cw + 12), 0)
+        col:SetSize(cw, 420)
+        col.h:SetText(L(heads[i][1])) col.d:SetText(L(heads[i][2]))
+      end
+      local who = UI.profileName()
+      for n, cup in ipairs(Stats.cups()) do
+        local c = cupCard(tr.cols[1], n)
+        c.t:SetText(L(cup.title)) c.d:SetText(L(cup.desc))
+        if cup.holder then
+          c.x:SetText(T.classText(cup.holder.who, classOf(cup.holder.who)))
+          c.r:SetText(math.floor(cup.holder.v + 0.5))
+        else c.x:SetText(T.color(L("Nobody yet"), "dim")) c.r:SetText("") end
+        c.bar:Hide()
+        T.setBorder(c, "line")
+      end
+      for n, t in ipairs(Stats.forever(who)) do
+        local c = cupCard(tr.cols[2], n)
+        c.t:SetText(L(t.title)) c.d:SetText(L(t.desc)) c.x:SetText("")
+        c.r:SetText(t.done and L("Done") or L("%d of %d", t.cur, t.goal))
+        c.bar:Set(t.cur / t.goal) c.bar:Show()
+        T.setBorder(c, t.done and "gold" or "line")
+        T.setColor(c.t, t.done and "gold" or "ink")
+      end
+      for n, t in ipairs(Stats.fun(who)) do
+        local c = cupCard(tr.cols[3], n)
+        c.t:SetText(L(t.title)) c.d:SetText(L(t.desc))
+        local text = t.text
+        if text and DSDDB.chars[text] then text = T.classText(text, classOf(text)) end
+        c.x:SetText(text or T.color(L("Nobody yet"), "dim"))
+        c.r:SetText("")
+        c.bar:Hide()
+        T.setBorder(c, t.done and "gold" or "line")
+      end
     else
-      fb.body:SetText(muted("No kill today yet. The first kill in your friend group today is first blood."))
-    end
-
-    local lines = top(h.streaks, function(i, x)
-      local call = Announce.streakText({ st = x.n, mk = 1 }):match("%((.-)%)")
-      return i .. ". " .. who(x.who) .. "  |cfffcd34d" .. x.n .. "|r" .. (call and muted("  " .. call) or "")
-    end)
-    boxes.streaks.body:SetText(#lines > 0 and table.concat(lines, "\n") or muted("Nobody is on a streak right now."))
-
-    boxes.rumble.body:SetText(rumbleLine("Today: ", h.rumbleToday) .. "\n" .. rumbleLine("All time: ", h.rumbleAll))
-
-    lines = top(h.killers, function(i, x) return i .. ". " .. who(x.who) .. "  |cff34d399" .. x.n .. "|r kills" end)
-    boxes.killers.body:SetText(#lines > 0 and table.concat(lines, "\n") or muted("No kills today yet."))
-
-    boxes.longest.body:SetText(streakLine("Today: ", h.streakToday) .. "\n" .. streakLine("All time: ", h.streakAll)
-      .. "\n" .. (h.multiAll and ("Best multi-kill: |cfffcd34d" .. h.multiAll.n .. "|r by " .. who(h.multiAll.r.who))
-      or muted("Best multi-kill: none yet")))
-
-    lines = top(h.hunted, function(i, x)
-      return i .. ". " .. Announce.classColored(x.name, x.c) .. "  " .. muted("killed " .. x.n .. "x") end)
-    boxes.hunted.body:SetText(#lines > 0 and table.concat(lines, "\n") or muted("No kills yet."))
-
-    lines = top(h.nemesis, function(i, x)
-      return i .. ". " .. Announce.classColored(x.name, x.c) .. "  " .. muted("killed us " .. x.n .. "x") end)
-    boxes.nemesis.body:SetText(#lines > 0 and table.concat(lines, "\n") or muted("Nobody has killed us. Yet."))
-
-    lines = {}
-    for _, r in ipairs(Core.manualLog(manualLines)) do lines[#lines + 1] = UI.manualText(r) end
-    boxes.manual.body:SetText(#lines > 0 and table.concat(lines, "\n")
-      or muted("No manual changes. Kills, deaths and assists added or removed by hand show up here for everyone."))
-  end
-end
-
--- "Kara Stone added a kill on Grim Tusk by hand  ·  12 min ago" / "... removed a death (Velka Ashborn)"
-local KIND_WORD = { K = "kill", D = "death", A = "assist" }
-function UI.manualText(r)
-  local who = Announce.classColored(r.who, (DSDDB.chars[r.who] or {}).class)
-  local foe = Announce.classColored(r.foe or "?", r.fc)
-  local when = "|cff94a3b8  ·  " .. UI.ago(r.t) .. "|r"
-  if r.kind == "X" then
-    local target = DSDDB.records[r.ref or ""]
-    local kind = KIND_WORD[r.refKind or (target and target.kind) or ""] or "record"
-    local of = target and target.t and (", from " .. UI.ago(target.t)) or ""
-    return who .. " |cfff87171removed|r a " .. kind .. " (" .. foe .. of .. ")" .. when
-  end
-  local verb = r.kind == "K" and " on " or r.kind == "A" and " on " or " to "
-  return who .. " |cff34d399added|r a " .. (KIND_WORD[r.kind] or "record") .. verb .. foe .. when
-end
-
--- the manual entry panel (Settings > Manual entry): add a missed kill / death / assist, or remove one of yours
-function UI.buildManual()
-  local template = BackdropTemplateMixin and "BackdropTemplate" or nil
-  local p = Style.panel("Frame", "DSDManual", ui.frame, "app", template)
-  p:SetSize(460, 380)
-  p:SetPoint("TOP", ui.frame, "TOP", 0, -60)
-  p:SetFrameLevel(ui.frame:GetFrameLevel() + 40)
-  p:EnableMouse(true)
-  p:Hide()
-  ui.manual = p
-  local t = Style.text(p, 14, "amberText")
-  t:SetPoint("TOPLEFT", p, "TOPLEFT", 16, -16)
-  t:SetText("Manual entry")
-  local close = UI.button(p, 24, 22, nil, "dangerHover")
-  close:SetLabel("X")
-  close:SetPoint("TOPRIGHT", p, "TOPRIGHT", -14, -14)
-  close:SetScript("OnClick", function() p:Hide() end)
-  local s = Style.text(p, 10, "textMuted")
-  s:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -4)
-  s:SetPoint("RIGHT", p, "RIGHT", -16, 0)
-  s:SetJustifyH("LEFT")
-  s:SetText("For a kill, death or assist DSD missed, or one it got wrong. Everything you add or remove here is "
-    .. "marked as manual and shown to all your friends in Highlights. You can only change your own records.")
-
-  local kind = "K"
-  local kinds = UI.tabBar(p, { { key = "Kill", value = "K" }, { key = "Death", value = "D" },
-    { key = "Assist", value = "A" } }, 80, 22, function(v) kind = v end)
-  kinds:SetPoint("TOPLEFT", p, "TOPLEFT", 16, -74)
-  kinds:Select("K")
-  local eb = Style.panel("EditBox", nil, p, "track")
-  eb.noOpacity = true
-  Style.applyPanel(eb)
-  eb:SetPoint("TOPLEFT", p, "TOPLEFT", 16, -104)
-  eb:SetSize(300, 24)
-  eb:SetAutoFocus(false)
-  eb:SetMaxLetters(48)
-  eb:SetTextInsets(6, 6, 0, 0)
-  eb:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 12, "")
-  eb:SetTextColor(1, 1, 1, 1)
-  local add = UI.button(p, 110, 24, "Add", "emerald")
-  add:SetPoint("LEFT", eb, "RIGHT", 8, 0)
-  local hint = Style.text(p, 10, "textMuted")
-  hint:SetPoint("TOPLEFT", eb, "BOTTOMLEFT", 0, -4)
-  hint:SetText("Enemy player (First Last). Target them and the name, class and level are filled in.")
-  local msg = Style.text(p, 10, "amberText")
-  msg:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -4)
-  msg:SetPoint("RIGHT", p, "RIGHT", -16, 0)
-  msg:SetJustifyH("LEFT")
-
-  local cap = UI.label(p, "YOUR RECENT RECORDS", 10, "amberText")
-  cap:SetPoint("TOPLEFT", p, "TOPLEFT", 16, -178)
-  local rows = {}
-  for i = 1, 7 do
-    local row = CreateFrame("Frame", nil, p)
-    row:SetSize(428, 22)
-    row:SetPoint("TOPLEFT", p, "TOPLEFT", 16, -194 - (i - 1) * 24)
-    row.text = Style.text(row, 11, "textPri")
-    row.text:SetPoint("LEFT", row, "LEFT", 0, 0)
-    row.text:SetWidth(330)
-    row.text:SetJustifyH("LEFT")
-    if row.text.SetWordWrap then row.text:SetWordWrap(false) end
-    row.remove = UI.button(row, 86, 20, "Remove", "dangerHover")
-    row.remove:SetPoint("RIGHT", row, "RIGHT", 0, 0)
-    row.remove:SetScript("OnClick", function(self)
-      local r = row.item
-      if not r then return end
-      local now = GetTime()
-      if self.armedAt and now - self.armedAt < 4 then
-        self.armedAt = nil
-        self:SetLabel("Remove")
-        local ok, why = Core.removeManual(r.id)
-        msg:SetText(ok and ("Removed. Your friends see it in Highlights.") or why)
-        p.refresh()
-      else
-        self.armedAt = now
-        self:SetLabel("Sure?")
+      self.desc:SetText(L("How you do against each enemy class, all time."))
+      local who = UI.profileName()
+      local list = Stats.classes(who)
+      local top = 1
+      for _, c in ipairs(list) do top = math.max(top, c.k, c.d) end
+      local data = {}
+      for _, c in ipairs(list) do
+        local kd = c.k / math.max(1, c.d)
+        data[#data + 1] = { cells = { cls = { T.className(c.class), c.class }, k = { c.k, c.k / top, "up" },
+          d = { c.d, c.d / top, "death" }, kd = { string.format("%.2f", kd), T.kdKey(kd) } } }
       end
-    end)
-    rows[i] = row
-  end
-
-  local target = {}
-  local function doAdd()
-    local name = eb:GetText()
-    local same = target.name and Core.short(name) and Core.short(name):lower() == target.name:lower()
-    local rec, why = Core.addManual(kind, name, same and target.class or nil, same and target.level or nil)
-    if rec then
-      msg:SetText("Added: " .. UI.manualText(rec))
-      eb:SetText("")
-      eb:ClearFocus()
-      p.refresh()
-    else
-      msg:SetText(why)
+      self.classes.cols[1].width = math.max(150, w - 260 - 260 - 60)
+      self.classes:SetData(data)
+      self.cnone:SetShown(#data == 0)
+      self.cnone:SetText(L("No fights yet"))
     end
   end
-  add:SetScript("OnClick", doAdd)
-  eb:SetScript("OnEnterPressed", doAdd)
-  eb:SetScript("OnEscapePressed", function() eb:ClearFocus() end)
-  p:SetScript("OnHide", function() eb:ClearFocus() end)
-
-  function p.refresh()
-    local me = Core.me()
-    local mine = Core.records(function(r) return r.who == me end)
-    for i, row in ipairs(rows) do
-      local r = mine[i]
-      row.item = r
-      if r then
-        row.text:SetText((KIND[r.kind] or r.kind) .. (r.man and "*" or "") .. "  " .. Announce.classColored(r.foe or "?", r.fc)
-          .. "|cff94a3b8  ·  " .. UI.ago(r.t) .. (r.z and ("  ·  " .. r.z) or "") .. "|r")
-        row.remove.armedAt = nil
-        row.remove:SetLabel("Remove")
-        row:Show()
-      else
-        row:Hide()
-      end
-    end
-  end
-  function p.open()
-    target = {}
-    local name = Core.unitName("target")
-    if name and Core.call(UnitIsPlayer, "target") and Core.call(UnitIsEnemy, "player", "target") then
-      local _, classFile = Core.call(UnitClass, "target")
-      target = { name = name, class = Core.Str(classFile), level = Core.Num(Core.call(UnitLevel, "target")) }
-    end
-    eb:SetText(target.name or "")
-    msg:SetText("")
-    p.refresh()
-    p:Show()
-  end
-end
-
--- profile sheet of one character (the person icon on the dashboard)
-function UI.buildProfile()
-  local template = BackdropTemplateMixin and "BackdropTemplate" or nil
-  local p = Style.panel("Frame", "DSDProfile", ui.frame, "app", template)
-  p:SetSize(560, 410)
-  p:SetPoint("TOP", ui.frame, "TOP", 0, -60)
-  p:SetFrameLevel(ui.frame:GetFrameLevel() + 40)
-  p:EnableMouse(true)
-  p:Hide()
-  ui.profile = p
-  local title = Style.text(p, 16, "amberText")
-  title:SetPoint("TOPLEFT", p, "TOPLEFT", 16, -16)
-  local sub = Style.text(p, 10.5, "textMuted")
-  sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
-  local close = UI.button(p, 24, 22, nil, "dangerHover")
-  close:SetLabel("X")
-  close:SetPoint("TOPRIGHT", p, "TOPRIGHT", -14, -14)
-  close:SetScript("OnClick", function() p:Hide() end)
-
-  local function block(caption, color, x, y, w, h)
-    local b = Style.panel("Frame", nil, p, "card")
-    b:SetPoint("TOPLEFT", p, "TOPLEFT", x, y)
-    b:SetSize(w, h)
-    b.cap = UI.label(b, caption, 9.5, color)
-    b.cap:SetPoint("TOPLEFT", b, "TOPLEFT", 10, -8)
-    b.body = Style.text(b, 11, "textPri")
-    b.body:SetPoint("TOPLEFT", b.cap, "BOTTOMLEFT", 0, -6)
-    b.body:SetPoint("RIGHT", b, "RIGHT", -10, 0)
-    b.body:SetJustifyH("LEFT")
-    b.body:SetJustifyV("TOP")
-    if b.body.SetSpacing then b.body:SetSpacing(2) end
-    return b
-  end
-  local W = 260
-  local stats = block("RECORD", "amberText", 16, -62, W * 2 + 8, 50)
-  local killed = block("KILLED MOST", "emeraldTxt", 16, -120, W, 112)
-  local killedBy = block("KILLED BY MOST", "redText", 16 + W + 8, -120, W, 112)
-  local classes = block("CLASSES", "amberText", 16, -240, W, 92)
-  local levels = block("LEVELS AND PLACES", "amberText", 16 + W + 8, -240, W, 92)
-  local recent = block("LAST FIGHTS", "textMuted", 16, -340, W * 2 + 8, 56)
-
-  local function muted(t) return "|cff94a3b8" .. t .. "|r" end
-  local function list(t, fmt, n)
-    local out = {}
-    for i = 1, math.min(n or 5, #t) do out[#out + 1] = fmt(i, t[i]) end
-    return #out > 0 and table.concat(out, "\n") or muted("nobody yet")
-  end
-
-  function p.show(name)
-    local pr = Core.profile(name)
-    local ch = DSDDB.chars[name] or {}
-    title:SetText(Announce.classColored(name, ch.class))
-    local bits = {}
-    if ch.level then bits[#bits + 1] = "Level " .. ch.level end
-    if ch.class then bits[#bits + 1] = className(ch.class) end
-    if ch.guild then bits[#bits + 1] = "<" .. ch.guild .. ">" end
-    if name == Core.me() then bits[#bits + 1] = "you" elseif ch.mine then bits[#bits + 1] = "your alt" end
-    sub:SetText(table.concat(bits, "  ·  "))
-    stats.body:SetText(string.format("Kills |cff34d399%d|r   Deaths |cfff87171%d|r   Assists |cfffcd34d%d|r   KDA %s   "
-      .. "Best streak %d   Rumbles %d   First bloods %d", pr.k, pr.d, pr.a, ratio(pr), pr.best, pr.rumbles, pr.firstBloods))
-    killed.body:SetText(list(pr.killed, function(i, x)
-      return i .. ". " .. Announce.classColored(x.name, x.c) .. "  " .. muted(x.n .. "x") end))
-    killedBy.body:SetText(list(pr.killedBy, function(i, x)
-      return i .. ". " .. Announce.classColored(x.name, x.c) .. "  " .. muted(x.n .. "x") end))
-    local ck, cd = pr.classKilled[1], pr.classKilledBy[1]
-    classes.body:SetText(
-      "Killed most: " .. (ck and (Announce.classColored(className(ck.name), ck.name) .. muted("  " .. ck.n .. "x")) or muted("none yet"))
-      .. "\nKilled by most: " .. (cd and (Announce.classColored(className(cd.name), cd.name) .. muted("  " .. cd.n .. "x")) or muted("none yet"))
-      .. "\n" .. muted(#pr.classKilled .. " classes killed, killed by " .. #pr.classKilledBy))
-    levels.body:SetText(
-      "Avg. level of players killed: " .. (pr.avgKillLevel and string.format("|cfffcd34d%.1f|r", pr.avgKillLevel) or muted("--"))
-      .. "\nAvg. level of their killers: " .. (pr.avgDeathLevel and string.format("|cfffcd34d%.1f|r", pr.avgDeathLevel) or muted("--"))
-      .. "\nMost kills in: " .. (pr.zones[1] and (pr.zones[1].name .. muted("  " .. pr.zones[1].n .. "x")) or muted("--")))
-    local lines = {}
-    for i = 1, math.min(2, #pr.recent) do
-      local r = pr.recent[i]
-      lines[#lines + 1] = (KIND[r.kind] or r.kind) .. "  " .. Announce.classColored(r.foe or "?", r.fc)
-        .. muted("  ·  " .. UI.ago(r.t) .. (r.z and ("  ·  " .. r.z) or ""))
-    end
-    recent.body:SetText(#lines > 0 and table.concat(lines, "\n") or muted("No fights yet."))
-    p.name = name
-    p:Show()
-  end
-end
-
-function UI.openProfile(name)
-  UI.show(true)
-  if ui.manual then ui.manual:Hide() end
-  ui.profile.show(name)
-end
-
-function UI.openManual()
-  UI.show(true)
-  if DSD.Demo and DSD.Demo.on then UI.say("Demo mode is on: switch it off first.") return end
-  ui.manual.open()
 end
 
 ----------------------------------------------------------------------------------------------------
 -- Friends
 ----------------------------------------------------------------------------------------------------
 
--- does a fight match the search text? Every word must appear somewhere in the fight.
-function UI.fightMatches(r, text)
-  local hay = { r.who or "", r.foe or "", r.z or "", r.sub or "", r.by or "", KIND[r.kind] or "",
-    r.fc and className(r.fc) or "", r.fc or "", r.man and "manual" or "", r.rumble and "rumble" or "1v1" }
-  for _, n in ipairs(r.allies or {}) do hay[#hay + 1] = n end
-  for _, n in ipairs(r.enemies or {}) do hay[#hay + 1] = n end
-  for n, x in pairs(r.info or {}) do if x.c then hay[#hay + 1] = className(x.c) end end
-  local all = table.concat(hay, " "):lower()
-  for word in text:gmatch("%S+") do
-    if not all:find(word, 1, true) then return false end
+function UI.buildFriends(page)
+  page.title, page.desc = T.heading(page)
+  page.title:SetPoint("TOPLEFT", 14, -12)
+  local box = T.card(page)
+  page.addBox = box
+  box:SetPoint("TOPLEFT", 14, -54) box:SetPoint("TOPRIGHT", -14, -54)
+  box:SetHeight(44)
+  page.input = T.input(box, 400, "")
+  page.input:SetPoint("LEFT", 10, 0)
+  page.input:SetPoint("RIGHT", box, "RIGHT", -110, 0)
+  page.addBtn = T.button(box, "", nil, 26, "go")
+  page.addBtn:SetPoint("RIGHT", -10, 0)
+  local function add()
+    local name = page.input:GetText()
+    if name == "" then name = Core.unitName("target") or "" end
+    local ok, msg = Core.addFriend(name)
+    page.msg:SetText(msg or "")
+    T.setColor(page.msg, ok and "up" or "dn")
+    if ok then page.input:SetText("") end
+    UI.refresh()
   end
-  return true
-end
+  page.addBtn.onClick = add
+  page.input.onEnter = add
+  page.msg = T.text(page, 12, "dim")
+  page.msg:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 2, -4)
+  page.table = T.table(page, {
+    { key = "who", title = function() return L("Name") end, kind = "who", width = 230, sort = true, desc = false },
+    { key = "lvl", title = function() return L("Level") end, kind = "xp", width = 70, justify = "CENTER", sort = true },
+    { key = "status", title = function() return L("Status") end, width = 120 },
+    { key = "shares", title = function() return L("Shares kills") end, width = 140 },
+    { key = "color", title = function() return L("Map colour") end, kind = "swatch", width = 110 },
+    { key = "act", title = "", kind = "button", width = 130 },
+  }, 31)
+  page.table:SetPoint("TOPLEFT", 14, -122) page.table:SetPoint("RIGHT", -14, 0)
+  page.help = T.card(page)
+  page.help:SetPoint("BOTTOMLEFT", 14, 12) page.help:SetPoint("BOTTOMRIGHT", -14, 12)
+  page.help:SetHeight(32)
+  page.help.t = T.text(page.help, 12, "dim")
+  page.help.t:SetPoint("LEFT", 10, 0)
 
-function UI.buildFriends()
-  local page = newPage("friends")
-  local p = page.frame
-
-  local intro = Style.text(p, 11, "textSec")
-  intro:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-  intro:SetPoint("RIGHT", p, "RIGHT", -230, 0)
-  intro:SetJustifyH("LEFT")
-  intro:SetText("Friends' characters that run DSD. Kills are shared by hidden addon whispers, only between the "
-    .. "characters on this list, so no guild is needed. Same faction only. When you log in, DSD fetches "
-    .. "everything you missed from whoever is online.")
-
-  local add = UI.button(p, 110, 24, "+ Add Friend", "emerald")
-  add:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
-  add:SetScript("OnClick", function() UI.openAddFriend() end)
-  local sync = UI.button(p, 100, 24, "Sync now", "slate")
-  sync:SetPoint("RIGHT", add, "LEFT", -6, 0)
-  sync:SetScript("OnClick", function()
-    if DSD.Sync then DSD.Sync.forceAll() end
-    UI.say("Asking your friends for their kills and stats.")
-  end)
-
-  local function records(it)
-    local n = 0
-    for _, r in pairs(DSDDB.records) do if r.who == it.name then n = n + 1 end end
-    return n
+  -- the colour palette (Change colour)
+  local pal = T.box(page, "head", "btnE")
+  page.pal = pal
+  pal:SetSize(6 * 30 + 10, 34)
+  pal:SetFrameLevel(page:GetFrameLevel() + 20)
+  pal:Hide()
+  pal.sw = {}
+  for i, c in ipairs(DSD.MAP_COLORS) do
+    local b = CreateFrame("Button", nil, pal)
+    b:SetSize(26, 20)
+    b:SetPoint("LEFT", 6 + (i - 1) * 30, 0)
+    b.t = b:CreateTexture(nil, "ARTWORK") b.t:SetAllPoints() b.t:SetColorTexture(c[1], c[2], c[3], 1)
+    T.border(b, "black")
+    b:SetScript("OnClick", function()
+      Core.S().mapColor = i
+      pal:Hide()
+      if DSD.Sync then DSD.Sync.statsChanged() end
+      UI.refresh()
+    end)
+    pal.sw[i] = b
   end
-  local function ch(it) return DSDDB.chars[it.name] or {} end
-  local COLS = { { w = 200, key = "Character", sort = function(it) return it.name end },
-    { w = 100, key = "Status", sort = function(it) return it.online and 2 or it.lastSeen and 1 or 0 end },
-    { w = 110, key = "Last seen", sort = function(it) return it.lastSeen end },
-    { w = 50, key = "Lv", justify = "CENTER", sort = function(it) return ch(it).level end },
-    { w = 80, key = "Records", justify = "CENTER", sort = records },
-    { w = 70, key = "DSD", justify = "CENTER", sort = function(it) return ch(it).ver end } }
-  local lst
-  lst = UI.list(p, 40, 24, COLS, {
-    header = true,
-    onRowCreated = function(row)
-      row.remove = UI.button(row, 70, 18, "Remove", "dangerHover")
-      row.remove:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-      row.remove:SetScript("OnClick", function(self)
-        local it = row.item
-        if not it then return end
-        local now = GetTime()
-        if self.armedAt and now - self.armedAt < 4 then
-          self.armedAt = nil
-          self:SetLabel("Remove")
-          local ok, why = Core.removeFriend(it.name)
-          UI.say(ok and (it.name .. " removed from your friends. Their records stay.") or why)
+
+  function page:Refresh()
+    local w = UI.pageWidth() - 28
+    self.title:SetText(L("Friends"))
+    self.desc:SetText(L("Friends who also use DSD share their kills with you. No guild needed."))
+    self.input:SetHint(L("Name of your friend, for example Kira Stonewell"))
+    self.addBtn:SetLabel(L("Add friend"))
+    self.help.t:SetText(T.color(L("A friend shows no kills?"), "gold") .. " " .. L("Both of you need DSD, and both need to add each other."))
+    self.table.cols[1].width = math.max(150, w - (70 + 120 + 140 + 110 + 130))
+    local me = Core.me()
+    local prof = UI.profileName()
+    local data = {}
+    local function row(who, f)
+      local c = DSDDB.chars[who] or {}
+      local status, shares, act
+      if who == me then
+        status = { L("You"), "dim" }
+        act = { L("Change colour"), onClick = function(b)
+          pal:ClearAllPoints() pal:SetPoint("TOPRIGHT", b, "BOTTOMRIGHT", 0, -2) pal:SetShown(not pal:IsShown()) end }
+      else
+        if f.online then status = { L("Online"), "up" } elseif f.lastSeen then status = { UI.ago(f.lastSeen), "dim" }
+        else status = { L("Not seen yet"), "dim" } end
+        local major = tonumber(tostring(c.ver or ""):match("^(%d+)"))
+        if not c.ver then shares = { L("Not yet"), "dim" }
+        elseif major and major < 4 then shares = { L("Needs an update"), "mid" }
+        else shares = { L("Yes"), "ink" } end
+        act = { L("Remove"), kind = "quiet", onClick = function()
+          local ok, why = Core.removeFriend(who)
+          if not ok then UI.say(why) end
+          if ui.prof == who then ui.prof = nil end
           UI.refresh()
-        else
-          self.armedAt = now
-          self:SetLabel("Sure?")
+        end }
+      end
+      data[#data + 1] = {
+        cells = { who = { who, c.class }, lvl = { c.level or "-", (c.xp and c.xpMax and c.xpMax > 0) and c.xp / c.xpMax or nil },
+          status = status, shares = shares, color = DSD.Map.colorOf(who), act = act },
+        sort = { who = who, lvl = c.level or 0 },
+        selected = UI.sideShown() and prof == who,
+        onClick = function() UI.showProfile(who) end,
+      }
+    end
+    row(me)
+    for _, f in ipairs(Core.friendList()) do row(f.name, f) end
+    self.table:SetData(data)
+    -- old versions: a tip on "Needs an update"
+    for _, r in ipairs(self.table.rows) do
+      local cell = r.cells[4]
+      T.tip(r, function()
+        if r.data and r.data.cells.shares and r.data.cells.shares[1] == L("Needs an update") then
+          return L("Needs an update"), L("Your friend uses an old version of DSD. Kills still arrive, the map does not.")
         end
       end)
-    end,
-    render = function(row, it)
-      local c = row.cells
-      local ch = DSDDB.chars[it.name] or {}
-      c[1]:SetText(Announce.classColored(it.name, ch.class))
-      if it.online then c[2]:SetText("|cff34d399online|r")
-      elseif it.lastSeen then c[2]:SetText("|cff94a3b8offline|r")
-      else c[2]:SetText("|cff64748bwaiting|r") end
-      c[3]:SetText(it.lastSeen and UI.ago(it.lastSeen) or "never")
-      c[4]:SetText(ch.level or "--")
-      local n = 0
-      for _, r in pairs(DSDDB.records) do if r.who == it.name then n = n + 1 end end
-      c[5]:SetText(n)
-      c[6]:SetText(ch.ver or "--")
-      row.remove.armedAt = nil
-      row.remove:SetLabel("Remove")
-    end,
-  })
-  lst:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -56)
-  lst:SetPoint("RIGHT", p, "RIGHT", 0, 0)
-  lst:SetVisibleRows(14)
-  page.layout = function(w, h) lst:SetVisibleRows(14 + math.floor((h - UI.PAGE_H) / 24)) end
-  lst:SetEmptyText("Nobody yet. Click \"+ Add Friend\" and type a character name (First Last).")
-
-  page.refresh = function() lst:SetData(Core.friendList(), true) end
+      local _ = cell
+    end
+  end
 end
 
 ----------------------------------------------------------------------------------------------------
--- Add Friend box
+-- First start: three quick choices
 ----------------------------------------------------------------------------------------------------
 
-function UI.buildAddFriend()
-  local template = BackdropTemplateMixin and "BackdropTemplate" or nil
-  local p = Style.panel("Frame", "DSDAddFriend", ui.frame, "app", template)
-  p:SetSize(380, 140)
-  p:SetPoint("TOP", ui.frame, "TOP", 0, -80)
+function UI.buildFirst(page)
+  local box = CreateFrame("Frame", nil, page)
+  box:SetSize(640, 440)
+  box:SetPoint("CENTER", 0, 0)
+  page.logo = box:CreateTexture(nil, "ARTWORK")
+  page.logo:SetTexture(UI.MEDIA .. "Logo")
+  page.logo:SetSize(62, 62)
+  page.logo:SetPoint("TOP", 0, -4)
+  page.title = T.text(box, 24, "gold", "CENTER")
+  page.title:SetPoint("TOP", page.logo, "BOTTOM", 0, -8)
+  page.sub = T.text(box, 13, "dim", "CENTER")
+  page.sub:SetPoint("TOP", page.title, "BOTTOM", 0, -6)
+  page.hLang = T.text(box, 13.5, "gold")
+  page.hLang:SetPoint("TOPLEFT", 0, -140)
+  page.lang = T.seg(box, { "English", "Deutsch" }, function(i)
+    Core.S().lang = i == 2 and "de" or "en"
+    UI.refresh()
+  end)
+  page.lang:SetPoint("TOPLEFT", page.hLang, "BOTTOMLEFT", 0, -6)
+  page.hSay = T.text(box, 13.5, "gold")
+  page.hSay:SetPoint("TOPLEFT", 0, -206)
+  page.cards = {}
+  local defs = { { "default", "Default", "Voice and popup for every call." },
+    { "fbonly", "First blood only", "Only the first kill of the day." }, { "off", "Off", "No voice, no popup. DSD still counts." } }
+  for i, d in ipairs(defs) do
+    local b = UI.presetCard(box, 206, 70)
+    b:SetPoint("TOPLEFT", (i - 1) * 217, -228)
+    b.key, b.def = d[1], d
+    b.onClick = function() DSD.Announce.setPreset(d[1]) UI.refresh() end
+    page.cards[i] = b
+  end
+  page.hFriend = T.text(box, 13.5, "gold")
+  page.hFriend:SetPoint("TOPLEFT", 0, -318)
+  page.friend = T.input(box, 300, "")
+  page.friend:SetPoint("TOPLEFT", page.hFriend, "BOTTOMLEFT", 0, -6)
+  page.hint = T.text(box, 12, "dim")
+  page.hint:SetPoint("BOTTOMLEFT", 0, 12)
+  page.start = T.button(box, "", 120, 32, "go")
+  page.start:SetPoint("BOTTOMRIGHT", 0, 4)
+  page.start.label:SetFont(T.FONT, 15, "")
+  page.start.onClick = function()
+    local name = page.friend:GetText()
+    if name and name ~= "" then
+      local ok, msg = Core.addFriend(name)
+      UI.say(msg)
+    end
+    Core.S().setupDone = true
+    ui.first = false
+    UI.pages.first:Hide()
+    UI.say(L("DSD is ready. Type /dsd to open it."))
+    UI.selectTab("home")
+  end
+  function page:Refresh()
+    self.title:SetText(L("Welcome to DSD"))
+    self.sub:SetText(L("It counts your open-world kills and shares them with your friends. Three quick choices, done."))
+    self.hLang:SetText(L("Language"))
+    self.lang:Set(DSD.lang() == "de" and 2 or 1)
+    self.hSay:SetText(L("How much should DSD say?"))
+    local preset = Core.S().preset or "default"
+    for _, b in ipairs(self.cards) do b:SetCard(L(b.def[2]), L(b.def[3]), preset == b.key) end
+    self.hFriend:SetText(L("Add your first friend") .. " " .. T.color(L("(optional)"), "dim"))
+    self.friend:SetHint(L("Name, for example Kira Stonewell"))
+    self.hint:SetText(L("You can change all of this later in Settings."))
+    self.start:SetLabel(L("Start"))
+  end
+end
+
+function UI.startFirst()
+  ui.first = true
+  for key, p in pairs(UI.pages) do p:SetShown(key == "first") end
+  UI.layout()
+  UI.refresh()
+end
+
+-- a choice card (the presets): title, a dim line, a gold frame when picked
+function UI.presetCard(parent, w, h)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(w, h)
+  b.bg = b:CreateTexture(nil, "BACKGROUND")
+  b.bg:SetAllPoints()
+  T.border(b, "line")
+  b.t = T.text(b, 13.5, "ink") b.t:SetPoint("TOPLEFT", 10, -9)
+  b.d = T.wrap(T.text(b, 12, "dim"), w - 20) b.d:SetPoint("TOPLEFT", b.t, "BOTTOMLEFT", 0, -4)
+  b.d:SetJustifyV("TOP")
+  b.hl = b:CreateTexture(nil, "HIGHLIGHT") b.hl:SetAllPoints()
+  b.on = false
+  function b:SetCard(title, desc, on)
+    self.t:SetText(title) self.d:SetText(desc)
+    self.on = on
+    T.solid(self.bg, on and "sel" or "card")
+    T.setBorder(self, on and "gold" or "line")
+  end
+  b:SetScript("OnClick", function(self) if self.onClick then self.onClick(self) end end)
+  T.paint(function() b.hl:SetColorTexture(1, 1, 1, 0.05) T.solid(b.bg, b.on and "sel" or "card") end)
+  return b
+end
+
+----------------------------------------------------------------------------------------------------
+-- Add a fight by hand
+----------------------------------------------------------------------------------------------------
+
+local CLASS_LIST = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+
+function UI.buildManual()
+  local p = T.box(ui.frame, "win", "edge")
+  ui.manual = p
+  p:SetSize(440, 250)
+  p:SetPoint("CENTER", ui.frame, "CENTER", 0, 20)
   p:SetFrameLevel(ui.frame:GetFrameLevel() + 40)
   p:EnableMouse(true)
   p:Hide()
-  ui.addBox = p
-  local t = Style.text(p, 14, "amberText")
-  t:SetPoint("TOPLEFT", p, "TOPLEFT", 16, -16)
-  t:SetText("Add Friend")
-  local s = Style.text(p, 10, "textMuted")
-  s:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -4)
-  s:SetPoint("RIGHT", p, "RIGHT", -16, 0)
-  s:SetJustifyH("LEFT")
-  s:SetText("Character name as shown in game (First Last). Target them and the name is filled in.")
-  local eb = Style.panel("EditBox", nil, p, "track")
-  eb.noOpacity = true
-  Style.applyPanel(eb)
-  eb:SetPoint("TOPLEFT", p, "TOPLEFT", 16, -64)
-  eb:SetPoint("TOPRIGHT", p, "TOPRIGHT", -16, -64)
-  eb:SetHeight(24)
-  eb:SetAutoFocus(false)
-  eb:SetMaxLetters(48)
-  eb:SetTextInsets(6, 6, 0, 0)
-  eb:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 12, "")
-  eb:SetTextColor(1, 1, 1, 1)
-  local ok = UI.button(p, 90, 22, "Add", "emerald")
-  ok:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 16, 14)
-  local cancel = UI.button(p, 80, 22, "Cancel", "slate")
-  cancel:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -16, 14)
-  local msg = Style.text(p, 10, "redText")
-  msg:SetPoint("LEFT", ok, "RIGHT", 10, 0)
-  msg:SetPoint("RIGHT", cancel, "LEFT", -8, 0)
-  msg:SetJustifyH("LEFT")
-  local function doAdd()
-    local good, text = Core.addFriend(eb:GetText())
-    if good then
-      UI.say(text)
+  p.title, p.desc = T.heading(p, 16)
+  p.title:SetPoint("TOPLEFT", 14, -12)
+  T.wrap(p.desc, 410)
+  p.close = T.closeButton(p, 20)
+  p.close:SetPoint("TOPRIGHT", -10, -10)
+  p.close.onClick = function() p:Hide() end
+  p.kind = "K"
+  p.kinds = T.seg(p, { "Kill", "Death", "Assist" }, function(i) p.kind = ({ "K", "D", "A" })[i] end)
+  p.kinds:SetPoint("TOPLEFT", 14, -72)
+  p.name = T.input(p, 250, "")
+  p.name:SetPoint("TOPLEFT", 14, -106)
+  local opts = {}
+  for i, c in ipairs(CLASS_LIST) do opts[i] = { c, T.className(c) } end
+  p.cls = T.dropdown(p, 150, opts)
+  p.cls:SetPoint("LEFT", p.name, "RIGHT", 8, 0)
+  p.lvl = T.input(p, 70, "")
+  p.lvl:SetPoint("TOPLEFT", 14, -140)
+  p.lvl:SetNumeric(true)
+  p.lvl:SetMaxLetters(2)
+  p.msg = T.text(p, 12, "dim")
+  p.msg:SetPoint("TOPLEFT", 14, -176)
+  p.msg:SetWidth(410)
+  p.add = T.button(p, "", 120, 28, "go")
+  p.add:SetPoint("BOTTOMRIGHT", -14, 14)
+  p.add.onClick = function()
+    local rec, why = Core.addManual(p.kind, p.name:GetText(), p.cls:Key(), tonumber(p.lvl:GetText()))
+    if rec then
+      p.name:SetText("") p.lvl:SetText("")
       p:Hide()
+      UI.say(L("Added. Your friends see it marked as added by hand."))
       UI.refresh()
     else
-      msg:SetText(text)
+      p.msg:SetText(why or "")
+      T.setColor(p.msg, "dn")
     end
   end
-  ok:SetScript("OnClick", doAdd)
-  eb:SetScript("OnEnterPressed", doAdd)
-  eb:SetScript("OnEscapePressed", function() p:Hide() end)
-  cancel:SetScript("OnClick", function() p:Hide() end)
-  p:SetScript("OnHide", function() eb:ClearFocus() end)
-  p.edit, p.msg = eb, msg
 end
 
-function UI.openAddFriend()
-  UI.show(true)
-  local p = ui.addBox
+function UI.openManual()
+  if not ui.frame then UI.create() end
+  local p = ui.manual
+  p.title:SetText(L("Add a fight by hand"))
+  p.desc:SetText(L("For kills DSD could not see. Your friends see it marked as added by hand."))
+  p.kinds:SetLabels({ L("Kill"), L("Death"), L("Assist") })
+  p.kinds:Set(({ K = 1, D = 2, A = 3 })[p.kind] or 1)
+  p.name:SetHint(L("Enemy, for example Grimtusk Bloodaxe"))
+  p.lvl:SetHint(L("Level"))
+  local opts = {}
+  for i, c in ipairs(CLASS_LIST) do opts[i] = { c, T.className(c) } end
+  p.cls:SetOptions(opts)
   local target = Core.unitName("target")
-  local friendly = target and Core.call(UnitIsPlayer, "target") and not Core.call(UnitIsEnemy, "player", "target")
-  p.edit:SetText(friendly and target or "")
+  if target and p.name:GetText() == "" and Core.call(UnitIsEnemy, "player", "target") == true then
+    p.name:SetText(target)
+    local _, c = Core.call(UnitClass, "target")
+    if c then p.cls:SetKey(c) end
+    local lv = Core.Num(Core.call(UnitLevel, "target"))
+    if lv and lv > 0 then p.lvl:SetText(tostring(lv)) end
+  end
   p.msg:SetText("")
+  p.add:SetLabel(L("Add fight"))
   p:Show()
-  p.edit:SetFocus()
-  p.edit:HighlightText()
 end
 
 ----------------------------------------------------------------------------------------------------
--- Settings
-----------------------------------------------------------------------------------------------------
-
-function UI.applySettings()
-  local s = Core.S()
-  Style.setSkin(s.skin)
-  Style.applyBackgroundOpacity(s.bgOpacity or 100)
-  UI.applyMinimap()
-end
-
-function UI.buildSettings()
-  local page = newPage("settings")
-  local p = page.frame
-  local s = function() return Core.S() end
-  local col1 = CreateFrame("Frame", nil, p)
-  col1:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-  col1:SetSize(360, 440)
-  local col2 = CreateFrame("Frame", nil, p)
-  col2:SetPoint("TOPLEFT", p, "TOPLEFT", 386, 0)
-  col2:SetSize(350, 440)
-
-  local function section(parent, key, y)
-    local fs = UI.label(parent, key, 10, "amberText")
-    fs:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, y)
-    return fs
-  end
-  local widgets = {}
-
-  -- LOOK
-  section(col1, "LOOK", 0)
-  widgets.skin = UI.tabBar(col1, { { key = "Modern", value = "modern" }, { key = "Blizzard", value = "classic" },
-    { key = "Grudge", value = "grudge" } }, 110, 22, function(v)
-      s().skin = v
-      UI.applySettings()
-    end)
-  widgets.skin:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -16)
-  widgets.opacity = UI.slider(col1, 340, "Background opacity", 30, 100, 5, function(v) return v .. "%" end,
-    function(v) s().bgOpacity = v Style.applyBackgroundOpacity(v) end)
-  widgets.opacity:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -48)
-
-  -- POPUPS
-  section(col1, "KILL POPUPS", -100)
-  widgets.popups = UI.checkbox(col1, "Show kill popups", function(v) s().popups = v end)
-  widgets.popups:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -116)
-  widgets.pstyle = UI.tabBar(col1, { { key = "Fire", value = "fire" }, { key = "Modern", value = "modern" },
-    { key = "Blizzard", value = "classic" } }, 110, 22, function(v) s().popupStyle = v end)
-  widgets.pstyle:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -138)
-  widgets.pscale = UI.slider(col1, 340, "Popup size", 50, 150, 10, function(v) return v .. "%" end,
-    function(v) s().popupScale = v Announce.place() end)
-  widgets.pscale:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -170)
-  widgets.pdur = UI.slider(col1, 340, "Popup duration (how long a popup stays on screen)", 15, 100, 5,
-    function(v) return string.format("%.1f s", v / 10) end, function(v) s().popupDuration = v / 10 end)
-  widgets.pdur:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -214)
-  local testKill = UI.button(col1, 110, 22, "Test next kill", "amber")
-  testKill:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -258)
-  testKill:SetTooltip("Each click is the next kill of a pretend streak: first blood, double kill, ... Click fast for multi-kills.")
-  testKill:SetScript("OnClick", function() Announce.testNext() end)
-  local testReset = UI.button(col1, 70, 22, "Restart", "slate")
-  testReset:SetPoint("LEFT", testKill, "RIGHT", 6, 0)
-  testReset:SetScript("OnClick", function() Announce.testReset() end)
-  local move = UI.button(col1, 140, 22, "Move popup", "slate")
-  move:SetPoint("LEFT", testReset, "RIGHT", 6, 0)
-  move:SetScript("OnClick", function()
-    if Announce.moving then
-      Announce.lock() move:SetLabel("Move popup")
-    else
-      Announce.unlock() move:SetLabel("Lock popup")
-    end
-  end)
-
-  -- FIGHTS
-  section(col1, "MULTI-KILLS", -294)
-  widgets.window = UI.slider(col1, 340, "Multi-kill window (seconds between kills)", 8, 30, 1,
-    function(v) return v .. " s" end, function(v) s().multiWindow = v end)
-  widgets.window:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -310)
-  local note = Style.text(col1, 10, "textMuted")
-  note:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -354)
-  note:SetWidth(340)
-  note:SetJustifyH("LEFT")
-  local manual = UI.button(col1, 200, 22, "Add or remove a kill by hand", "slate")
-  manual:SetPoint("TOPLEFT", col1, "TOPLEFT", 0, -404)
-  manual:SetTooltip("For a kill, death or assist DSD missed. Manual changes are marked and shown to all your friends in Highlights.")
-  manual:SetScript("OnClick", function() UI.openManual() end)
-  note:SetText("First blood: the first kill of the day in your friend group. Streaks: kills without dying, 3 to 10 in "
-    .. "order, then a random streak call for every kill after 10. Any death ends the streak.")
-
-  -- AUDIO
-  section(col2, "AUDIO", 0)
-  widgets.sound = UI.checkbox(col2, "Sounds on", function(v) s().sound = v end)
-  widgets.sound:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -16)
-  widgets.sound:SetWidth(120)
-  widgets.voiceMode = UI.tabBar(col2, { { key = "Voice lines", value = "voices" }, { key = "WoW sounds", value = "wow" } },
-    100, 20, function(v) s().voiceMode = v end)
-  widgets.voiceMode:SetPoint("TOPLEFT", col2, "TOPLEFT", 126, -14)
-  widgets.voiceMode.buttons[2]:SetTooltip("No voice lines: the game's own sounds instead (raid warning horn for first blood, "
-    .. "battleground fanfare for multi-kills, level-up chime for streaks, quest complete for kills, alarm for a friend's "
-    .. "death, ready check for your own death).")
-  widgets.volume = UI.slider(col2, 330, "Volume", 0, 100, 25, function(v) return v == 0 and "off" or (v .. "%") end,
-    function(v) s().volume = v end)
-  widgets.volume:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -40)
-  local chCap = UI.label(col2, "Sound channel (follows the game's volume slider for it)", 10, "textSec")
-  chCap:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -82)
-  widgets.channel = UI.tabBar(col2, { { key = "Master", value = "Master" }, { key = "Effects", value = "SFX" },
-    { key = "Dialog", value = "Dialog" } }, 104, 20, function(v) s().channel = v end)
-  widgets.channel:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -98)
-  widgets.custom = UI.checkbox(col2, "Use my own sound files (Media\\Custom)", function(v) s().customSounds = v end)
-  widgets.custom:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -126)
-  widgets.custom.label:SetWidth(320)
-  local dcCap = UI.label(col2, "Death calls", 11, "textSec")
-  dcCap:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -148)
-  widgets.deathCalls = UI.tabBar(col2, { { key = "Off", value = "off" }, { key = "Male", value = "male" },
-    { key = "Female", value = "female" }, { key = "Mixed", value = "mixed" } }, 58, 18, function(v) s().deathCalls = v end)
-  widgets.deathCalls:SetPoint("TOPLEFT", col2, "TOPLEFT", 82, -146)
-  local testAll = UI.button(col2, 130, 22, "Play all sounds", "slate")
-  testAll:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -168)
-  local testDeath = UI.button(col2, 110, 22, "Test death", "slate")
-  testDeath:SetPoint("LEFT", testAll, "RIGHT", 6, 0)
-  testDeath:SetScript("OnClick", function()
-    Announce.death({ foe = "Grimtusk Bloodaxe", fc = "WARRIOR", fl = 34 })
-  end)
-  testAll:SetScript("OnClick", function() Announce.testAll() end)
-
-  -- TRACKING
-  section(col2, "TRACK", -198)
-  local checks = {
-    { "trackKills", "My kills" }, { "trackAssists", "My assists" }, { "trackDeaths", "My deaths to enemy players" },
-    { "friendPopups", "Popups for friends' kills and deaths" }, { "friendSounds", "\"An ally / enemy has been slain\" sounds" },
-    { "friendAnnouncer", "Friends' kills play their announcer calls" },
-    { "sync", "Share with friends (addon whispers)" }, { "minimap", "Minimap button" },
-  }
-  for i, c in ipairs(checks) do
-    local cb = UI.checkbox(col2, c[2], function(v)
-      s()[c[1]] = v
-      if c[1] == "minimap" then UI.applyMinimap() end
-    end)
-    cb:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -214 - (i - 1) * 20)
-    widgets[c[1]] = cb
-  end
-  local reset = UI.button(col2, 170, 22, "Delete all records", "dangerHover")
-  reset:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -380)
-  reset:SetScript("OnClick", function(self)
-    local now = GetTime()
-    if DSD.Demo and DSD.Demo.on then UI.say("Demo mode is on: switch it off first.") return end
-    if self.armedAt and now - self.armedAt < 4 then
-      self.armedAt = nil
-      self:SetLabel("Delete all records")
-      wipe(DSDDB.records) wipe(DSDDB.best)
-      UI.say("All records deleted on this computer (friends keep theirs).")
-      UI.refresh()
-    else
-      self.armedAt = now
-      self:SetLabel("Sure? Click again")
-    end
-  end)
-  -- demo mode: tiny, next to the delete button
-  widgets.demo = UI.checkbox(col2, "Demo mode", function(v)
-    DSD.Demo.set(v)
-    UI.say(v and "Demo mode on: made-up friends and fights, for a look at DSD populated. Your real data is untouched, "
-      .. "still tracked and shared. Off again here, with /dsd demo, or at your next login."
-      or "Demo mode off: your real data is back.")
-  end)
-  widgets.demo:SetSize(110, 16)
-  widgets.demo.label:SetTextColor(0.55, 0.6, 0.68)
-  widgets.demo:SetPoint("LEFT", reset, "RIGHT", 16, 0)
-  local credit = Style.text(col2, 9, "textMuted")
-  credit:SetPoint("TOPLEFT", col2, "TOPLEFT", 0, -408)
-  credit:SetWidth(340)
-  credit:SetJustifyH("LEFT")
-  credit:SetText("Popup effects and effect sounds: Grudgekeeper by vebjorn (MIT). Voice lines by the author. "
-    .. "See README for your own sound files.")
-
-  page.refresh = function()
-    local st = Core.S()
-    widgets.skin:Select(st.skin)
-    widgets.opacity:SetValueQuiet(st.bgOpacity or 100)
-    widgets.popups:SetChecked(st.popups)
-    widgets.pstyle:Select(st.popupStyle)
-    widgets.pscale:SetValueQuiet(st.popupScale or 100)
-    widgets.pdur:SetValueQuiet(math.floor((st.popupDuration or 2.5) * 10 + 0.5))
-    widgets.window:SetValueQuiet(st.multiWindow or 18)
-    widgets.sound:SetChecked(st.sound)
-    widgets.voiceMode:Select(st.voiceMode or "voices")
-    widgets.volume:SetValueQuiet(st.volume or 100)
-    widgets.channel:Select(st.channel or "Master")
-    widgets.custom:SetChecked(st.customSounds)
-    widgets.deathCalls:Select(st.deathCalls or "mixed")
-    widgets.demo:SetChecked(DSD.Demo.on)
-    for _, c in ipairs(checks) do widgets[c[1]]:SetChecked(st[c[1]]) end
-  end
-end
-
-----------------------------------------------------------------------------------------------------
--- Minimap button (no library needed; same as DWD's)
+-- Minimap button
 ----------------------------------------------------------------------------------------------------
 
 local function placeMinimap()
@@ -1507,12 +1415,7 @@ function UI.buildMinimap()
   border:SetSize(53, 53)
   border:SetPoint("TOPLEFT")
   b:SetScript("OnClick", function(_, button)
-    if button == "RightButton" then
-      UI.show(true)
-      UI.selectTab("settings")
-    else
-      UI.show()
-    end
+    if button == "RightButton" then UI.show(true) UI.selectTab("settings") else UI.show() end
   end)
   b:SetScript("OnDragStart", function(self)
     self:SetScript("OnUpdate", function()
@@ -1528,12 +1431,10 @@ function UI.buildMinimap()
   b:SetScript("OnEnter", function(self)
     if not GameTooltip then return end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:SetText("DSD — " .. DSD.TAGLINE, 1, 0.82, 0)
-    local s = Core.kda()[Core.me()] or { k = 0, d = 0, a = 0 }
-    GameTooltip:AddLine(string.format("K %d  D %d  A %d  ·  streak %d", s.k, s.d, s.a, Core.myStreak()), 1, 1, 1)
-    GameTooltip:AddLine("Left-click: dashboard", 0.8, 0.8, 0.8)
-    GameTooltip:AddLine("Right-click: settings", 0.8, 0.8, 0.8)
-    GameTooltip:AddLine("Drag: move the button", 0.6, 0.6, 0.6)
+    GameTooltip:SetText("DSD - " .. DSD.TAGLINE, 1, 0.82, 0)
+    local s = Stats.summary(Core.me(), "today")
+    GameTooltip:AddLine(L("Click to open. %d kills, %d deaths today.", s.k, s.d), 1, 1, 1, true)
+    GameTooltip:AddLine(L("Right-click: settings. Drag: move the button."), 0.8, 0.8, 0.8, true)
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function(self)

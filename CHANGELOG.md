@@ -1,5 +1,66 @@
 # Changelog
 
+## 4.0.0 (2026-12-24)
+### New window
+* A new, cleaner window: Home, Map, Fights, Leaderboard and Friends along the top, Settings on the right.
+* First start: three quick choices (language, how much DSD should say, a first friend). Until your first fight, Home shows the next steps.
+* Home replaces the dashboard and the Highlights tab: your numbers for today, this week, this month or all time, your friends, your latest fights and the highlights.
+* A profile on the left: level and XP, all-time numbers and points, next goal, rivals and best zone. Click a friend to see theirs.
+* Three looks for the window (Modern, Blizzard, Grudge) and a window size setting.
+* Everything in English or German (Deutsch). The voices stay English.
+
+### Map
+* A honeycomb map of every open-world zone, after Grudgekeeper's War Map.
+* Me: gold where you win, brown where it is even, red where you lose, with your K/D in the zone (green, yellow or red).
+* Friends: the friend with the most kills and assists holds the zone, in their own colour. A tie is grey (contested).
+* Today, Week, Month and All time.
+* Click a zone to open it: the zone's own map with a mark for every fight, and who did what there.
+* Fights now remember where they happened.
+* Win-back challenges: where you lose a lot, a goal of kills in a row there. Reach it and the zone is liberated.
+
+### Fights
+* Grouped by day, with filters (all, kills, deaths, assists) and a search.
+* A card for the selected fight: the enemy, the players around, what was special, and Show on map.
+
+### Leaderboard
+* This week: points (a new round every Monday), the best of the week, a weekly group challenge and a bounty. The challenge and the bounty can be switched off.
+* Trophies: cups (King of the week, The Immortal, Landlord, Early Bird, Team Player), forever goals (Goliath Slayer, Sweet Revenge, Globetrotter, Class Enemy, Liberator, Thousand Slayer) and just for fun (Flight Student, Cannon Fodder, Trampled by a Gnome).
+* Classes: kills and deaths against every enemy class.
+
+### Points
+* 1 point per kill. Enemies far below your level (grey) give 1 point per 5 kills, at most 3 a day.
+* Extra points for streaks and for revenge on your nemesis, against enemies at your level or above.
+* Your old fights count too.
+
+### Announcer
+* New lines: kills today (5 to 50), kills in a row (5 to 50), lifetime kills (100 to 1000), David vs Goliath, Area captured, Area liberated, Nemesis, Low-level fail and Gravity fail.
+* Setting "Voice lines": Classic only, New only, or Mixed. In Mixed, a new, heavier line replaces the old ones on the same kill.
+* After 10 kills in a row: Beyond Godlike (Holy Shit) every time, no more random calls.
+* Nemesis plays on every death from the 5th by the same enemy.
+* Every call can be set on its own: voice, popup, the sound it plays, and a Test button. Presets: Default, First blood only, Off. Any change makes it Custom.
+* Your own sound files: name them 01, 02, 03 ... (.ogg or .mp3) in Media/Custom and pick one for any call.
+* Shared announce: with "Same as my calls", your friends' multi-kills and streaks play the calls you set for your own (voice, sound file, popup), in a smaller popup with the friend's name.
+* The WoW sounds mode is gone.
+
+### Rules
+* Falling to your death counts nowhere: no death, your streak goes on, only the Gravity fail call.
+* Your kill streak survives a /reload and logging out.
+* A team kill counts only if the friend was in the fight.
+* New setting "Count battlegrounds" (off by default).
+
+### Settings
+* Sorted into pages (General, Kill calls, Popups, Map and points, Data and help), each with a short description and a search.
+* "Show all settings" adds a page for every group of calls and for your own sound files.
+* Every page has "Reset this page". Changes are saved right away.
+* Delete everything now asks first.
+
+### Data
+* Your fights, friends and settings carry over. The window's look follows your old skin once.
+* Friends on 3.x still share kills with you; the map and colours need 4.0.0.
+
+### Credits
+* The hex map's data and zone art come from Grudgekeeper by vebjorn (MIT licence). The licence text ships in LICENSE-Grudgekeeper.txt.
+
 ## 3.0.0 (2026-12-18)
 * Profile sheets: a person icon next to every character on the dashboard opens their profile: who they killed
   most and who killed them most, the class they killed most and the class that killed them most, the average

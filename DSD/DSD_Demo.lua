@@ -9,7 +9,7 @@ local Core = DSD.Core
 local Demo = { on = false, swapped = false }
 DSD.Demo = Demo
 
-local FIELDS = { "friends", "records", "chars", "best", "fbSeen" }
+local FIELDS = { "friends", "records", "chars", "best", "fbSeen", "runs", "liberated" }
 local real, fake = {}, {}
 
 local FRIENDS = {
@@ -30,15 +30,20 @@ local ZONES = { "Hillsbrad Foothills", "Stranglethorn Vale", "Arathi Highlands",
 
 local function pick(t) return t[math.random(#t)] end
 
+-- a zone's map id by its English name (the honeycomb's list), for the map's marks
+local function mapId(name)
+  for _, z in ipairs(DSD.Hex and DSD.Hex.zones or {}) do if z[2] == name then return z[1] end end
+end
+
 -- "you" and your alt in demo mode: made up too, nothing of your real characters shows
 Demo.ME, Demo.ALT = "Aric Vale", "Bree Vale"
 
 local function build()
   local me = Demo.ME
   local now = time()
-  local d = { friends = {}, records = {}, chars = {}, best = {}, fbSeen = {} }
+  local d = { friends = {}, records = {}, chars = {}, best = {}, fbSeen = {}, runs = {}, liberated = {} }
   local c = { level = 38, xp = 41200, xpMax = 98000, class = "WARLOCK", race = "Human", ilvl = 41, hk = 312,
-    guild = "Deal Some Death", mine = true, seen = now, ver = DSD.VERSION }
+    guild = "Deal Some Death", mine = true, seen = now, ver = DSD.VERSION, falls = 2 }
   d.chars[me] = c
   d.chars[Demo.ALT] = { level = 24, xp = 12000, xpMax = 52000, class = "HUNTER", race = "Dwarf", ilvl = 25, hk = 41,
     mine = true, seen = now - 86400 * 2, ver = DSD.VERSION }
@@ -51,7 +56,7 @@ local function build()
     local lvl = math.random(31, 42)
     d.chars[f[1]] = { level = lvl, xp = math.random(1000, 90000), xpMax = 100000, class = f[2], race = f[3],
       ilvl = lvl + math.random(-3, 6), hk = math.random(60, 900), guild = i % 2 == 0 and "Deal Some Death" or nil,
-      ver = DSD.VERSION, seen = now }
+      ver = DSD.VERSION, seen = now, color = (i % #DSD.MAP_COLORS) + 1, falls = math.random(0, 4) }
     cast[#cast + 1] = { name = f[1], class = f[2], level = lvl }
   end
   cast[#cast + 1] = { name = Demo.ALT, class = "HUNTER", level = 24, alt = true }
@@ -83,8 +88,12 @@ local function build()
     for _, e in ipairs(events) do
       seq[who.name] = (seq[who.name] or 0) + 1
       local foe = pick(ENEMIES)
+      -- most fights in a few home zones, so the map has owners
+      local zn = math.random() < 0.6 and ZONES[((#who.name + seq[who.name] % 3) % #ZONES) + 1] or pick(ZONES)
+      local ml = (d.chars[who.name] or {}).level or who.level or c.level
       local rec = { id = who.name .. "-" .. seq[who.name], who = who.name, kind = e.kind, t = e.t,
-        foe = foe[1], fc = foe[2], fl = math.random(30, 44), fr = foe[3], z = pick(ZONES),
+        foe = foe[1], fc = foe[2], fl = math.max(1, ml + math.random(-11, 6)), fr = foe[3], z = zn,
+        m = mapId(zn), x = math.random(150, 850), y = math.random(150, 850), ml = ml,
         allies = {}, enemies = { foe[1] }, info = {} }
       rec.info[foe[1]] = { c = foe[2], l = rec.fl }
       if math.random() < 0.45 then
@@ -104,6 +113,7 @@ local function build()
         end
       end
       rec.rumble = (#rec.allies > 0 or #rec.enemies > 1) or nil
+      if who.name == me and rec.allies[1] and e.kind == "K" then rec.tm = rec.allies[1] end
       if e.kind == "K" then
         st = st + 1
         mk = (lastK and e.t - lastK <= 18) and mk + 1 or 1
@@ -128,12 +138,14 @@ local function swapIn()
   if Demo.swapped then return end
   for _, k in ipairs(FIELDS) do real[k] = DSDDB[k] DSDDB[k] = fake[k] end
   Demo.swapped = true
+  if DSD.Stats then DSD.Stats.invalidate() end
 end
 
 local function swapOut()
   if not Demo.swapped then return end
   for _, k in ipairs(FIELDS) do fake[k] = DSDDB[k] DSDDB[k] = real[k] end
   Demo.swapped = false
+  if DSD.Stats then DSD.Stats.invalidate() end
 end
 
 -- run fn on your real data (game events, sync), then show the demo again

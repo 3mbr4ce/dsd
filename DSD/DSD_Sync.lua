@@ -5,10 +5,12 @@
 -- only, and trial / Veteran accounts cannot send them.
 --
 -- Messages (prefix DSD1, fields split by "~", each under 255 bytes):
---   H~<reply>~<ver>~<level>~<xp>~<xpMax>~<class>~<race>~<ilvl>~<hk>~<guild>    hello / stats beacon
+--   H~<reply>~<ver>~<level>~<xp>~<xpMax>~<class>~<race>~<ilvl>~<hk>~<guild>~<map colour>~<falls>
+--                                   hello / stats beacon (map colour and falls since 4.0.0)
 --   S~<who>:<n>,<who>:<n>,...       the highest record number I hold, per character (catch-up summary)
 --   Q~<who>~<n>                     please send me <who>'s records after number n
 --   R~<id>~<kind>~<t>~<foe>~<class>~<level>~<race>~<zone>~<rumble>~<st>~<mk>~<by>~<allies>~<enemies>
+--     ~<manual>~<removed id>~<its kind>~<map>~<x>~<y>~<my level>~<team friend>   (the tail since 0.9.2 / 4.0.0)
 --                                   one record (yours live, or anyone's when answering Q: that relays them)
 local ADDON, DSD = ...
 local Core = DSD.Core
@@ -98,7 +100,7 @@ end
 local function helloMsg(reply)
   local c = Core.updateSelf()
   return table.concat({ "H", reply and "1" or "0", DSD.VERSION, c.level or "", c.xp or "", c.xpMax or "",
-    c.class or "", c.race or "", c.ilvl or "", c.hk or "", clean(c.guild, 30) }, "~")
+    c.class or "", c.race or "", c.ilvl or "", c.hk or "", clean(c.guild, 30), Core.S().mapColor or "", c.falls or "" }, "~")
 end
 
 function Sync.hello(name, reply)
@@ -133,7 +135,8 @@ function Sync.recordMsg(r)
     clean(r.z, 30), r.rumble and "1" or "", r.st or "", r.mk or "", clean(r.by, 30) }, "~")
   -- after the lists: manual flag, removed record id, its kind (older versions ignore these fields)
   local tail = "~" .. (r.man and "1" or "") .. "~" .. (r.ref or "") .. "~" .. (r.refKind or "")
-  if tail == "~~~" then tail = "" end
+    .. "~" .. (r.m or "") .. "~" .. (r.x or "") .. "~" .. (r.y or "") .. "~" .. (r.ml or "") .. "~" .. clean(r.tm, 30)
+  if tail == "~~~~~~~~" then tail = "" end
   local room = 245 - #head - #tail
   local allies = list(r.allies, math.floor(room / 2), r.info)
   local enemies = list(r.enemies, room - #allies - 2, r.info)
@@ -168,6 +171,8 @@ local function parseRecord(p, sender)
   }
   rec.info = info
   rec.man = p[16] == "1" or nil
+  rec.m, rec.x, rec.y, rec.ml = tonumber(p[19]), tonumber(p[20]), tonumber(p[21]), tonumber(p[22])
+  rec.tm = (p[23] or "") ~= "" and p[23] or nil
   if p[3] == "X" then
     rec.ref = p[17]
     rec.refKind = ({ K = "K", D = "D", A = "A" })[p[18] or ""]
@@ -202,6 +207,7 @@ local function onMessage(text, sender)
     c.ver, c.level, c.xp, c.xpMax = p[3], tonumber(p[4]) or c.level, tonumber(p[5]), tonumber(p[6])
     c.class, c.race = p[7] ~= "" and p[7] or c.class, p[8] ~= "" and p[8] or c.race
     c.ilvl, c.hk, c.guild = tonumber(p[9]) or c.ilvl, tonumber(p[10]) or c.hk, p[11] ~= "" and p[11] or nil
+    c.color, c.falls = tonumber(p[12]) or c.color, tonumber(p[13]) or c.falls
     c.seen = time()
     if p[2] == "1" then Sync.send(helloMsg(false), f.name) end
     sendSummary(f.name)

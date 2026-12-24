@@ -1,18 +1,26 @@
 -- DSD: Deal Some Death - the announcer: kill popups and voice lines
 --
 -- Three popup styles:
---   fire    : burning seal of glow, flames, light rays, a slash and sparks; the title punches in. The effect
---             textures (Media\FX) are Grudgekeeper's (vBaustad/Grudgekeeper, MIT, (c) 2026 vebjorn), and so are
---             the whoosh / stamp / boom effect sounds (Media\Sounds\fx_*.ogg, made by its author with
---             ElevenLabs). The animation code here is DSD's own.
---   modern  : a flat dark card with an accent bar, sliding in (the DWD / AWA palette).
---   classic : a Blizzard dialog box with gold text.
+--   fire    : burning seal of glow, flames, light rays, a slash and sparks; the title punches in, the enemy's class
+--             in a ring above it. The effect textures (Media\FX) are Grudgekeeper's (vBaustad/Grudgekeeper, MIT,
+--             (c) 2026 vebjorn), and so are the whoosh / stamp / boom effect sounds (Media\Sounds\fx_*.ogg, made by
+--             its author with ElevenLabs). The animation code here is DSD's own.
+--   modern  : a flat dark card with an accent bar, sliding in.
+--   classic : a Blizzard dialog box with gold text ("Blizzard" in the settings).
 --
--- Voice lines (Media\Sounds\<slot>.ogg) were supplied by the repo owner. Put your own files in
--- Media\Custom\<slot>.ogg (or .mp3), tick "Use my own sound files" and restart the game: the slot names are the
--- keys of SLOTS below. WoW addons cannot play video (.mp4); popups are textures and text animated in Lua.
+-- Calls (4.0.0). Every event that can be announced is a call (Announce.CALLS): the classic lines (first blood,
+-- multi-kills, streaks, plain kills, deaths, friends) and the new ones (milestones, David vs Goliath, area captured
+-- and liberated, nemesis, low-level fail, gravity fail). Per call: voice on / off, popup on / off, and the sound:
+-- DSD's voice or one of your own files. Presets: Default, First blood only, Off; any change makes it Custom.
+-- Voice lines setting: Classic (old lines only), New (new lines only) or Mixed (a new line replaces the old ones on
+-- the same kill; between milestones the old lines play).
+--
+-- Voice lines (Media\Sounds\<slot>.ogg) were recorded by the repo owner. Own sound files: Media\Custom\01.ogg,
+-- 02.ogg ... (or .mp3), found when the game starts; each call can pick one. WoW plays only .ogg and .mp3, and only
+-- files that were there when the game started.
 local ADDON, DSD = ...
 local Core = DSD.Core
+local L = function(...) return DSD.L(...) end
 
 local Announce = {}
 DSD.Announce = Announce
@@ -29,26 +37,199 @@ local TIER = {
   death = { 0.65, 0.65, 0.70 }, assist = { 0.45, 0.85, 1.00 },
 }
 
--- every slot the announcer knows: title on the popup, colour tier, voice file (Media\Sounds\<slot>.ogg)
-local SLOTS = {
-  first_blood   = { title = "FIRST BLOOD!", tier = 1 },
-  double_kill   = { title = "DOUBLE KILL!", tier = 2 },
-  triple_kill   = { title = "TRIPLE KILL!", tier = 3 },
-  ultra_kill    = { title = "ULTRA KILL!", tier = 4 },
-  rampage       = { title = "RAMPAGE!", tier = 5 },
-  killing_spree = { title = "KILLING SPREE!", tier = 2 },
-  dominating    = { title = "DOMINATING!", tier = 2 },
-  mega_kill     = { title = "MEGA KILL!", tier = 3 },
-  unstoppable   = { title = "UNSTOPPABLE!", tier = 3 },
-  wicked_sick   = { title = "WICKED SICK!", tier = 4 },
-  monster_kill  = { title = "M-M-M-MONSTER KILL!", tier = 4 },
-  godlike       = { title = "GODLIKE!", tier = 5 },
-  holy_shit     = { title = "BEYOND GODLIKE!", tier = 6 },
-  kill          = { title = "KILL", tier = 0 },
-  -- played on your addon when a friend dies / gets a kill (sent over sync)
-  an_ally_has_been_slain  = { title = "AN ALLY HAS BEEN SLAIN", tier = "death" },
-  an_enemy_has_been_slain = { title = "AN ENEMY HAS BEEN SLAIN", tier = 1 },
+----------------------------------------------------------------------------------------------------
+-- The calls. page: its settings page; name / when: the row in the settings; title: on the popup; new: one of the
+-- 4.0.0 lines; slot: its sound file (a function for the lines with many files)
+----------------------------------------------------------------------------------------------------
+
+Announce.CALLS = {
+  { id = "first_blood", page = "fb", name = "First Blood", when = "You get it", title = "First Blood!", tier = 1, slot = "first_blood" },
+  { id = "friend_first_blood", page = "fb", name = "Friend's First Blood", when = "A friend gets it", title = "First Blood!", tier = 1, slot = "first_blood" },
+  { id = "double_kill", page = "multi", name = "Double Kill", when = "2 kills", title = "Double Kill!", tier = 2, slot = "double_kill" },
+  { id = "triple_kill", page = "multi", name = "Triple Kill", when = "3 kills", title = "Triple Kill!", tier = 3, slot = "triple_kill" },
+  { id = "ultra_kill", page = "multi", name = "Ultra Kill", when = "4 kills", title = "Ultra Kill!", tier = 4, slot = "ultra_kill" },
+  { id = "rampage", page = "multi", name = "Rampage", when = "5 or more", title = "Rampage!", tier = 5, slot = "rampage" },
+  { id = "killing_spree", page = "streaks", name = "Killing Spree", when = "3 kills", title = "Killing Spree!", tier = 2, slot = "killing_spree" },
+  { id = "dominating", page = "streaks", name = "Dominating", when = "4 kills", title = "Dominating!", tier = 2, slot = "dominating" },
+  { id = "mega_kill", page = "streaks", name = "Mega Kill", when = "5 kills", title = "Mega Kill!", tier = 3, slot = "mega_kill" },
+  { id = "unstoppable", page = "streaks", name = "Unstoppable", when = "6 kills", title = "Unstoppable!", tier = 3, slot = "unstoppable" },
+  { id = "wicked_sick", page = "streaks", name = "Wicked Sick", when = "7 kills", title = "Wicked Sick!", tier = 4, slot = "wicked_sick" },
+  { id = "monster_kill", page = "streaks", name = "Monster Kill", when = "8 kills", title = "M-M-M-Monster Kill!", tier = 4, slot = "monster_kill" },
+  { id = "godlike", page = "streaks", name = "Godlike", when = "9 kills", title = "Godlike!", tier = 5, slot = "godlike" },
+  { id = "holy_shit", page = "streaks", name = "Beyond Godlike", when = "10 or more", title = "Beyond Godlike!", tier = 6, slot = "holy_shit" },
+  { id = "ms_lifetime", page = "miles", name = "Lifetime kills", when = "Every 100 kills", title = "%d Kills!", tier = 6, new = true,
+    prio = 6, slot = function(n) return string.format("lifetime_%04d", n or 100) end },
+  { id = "ms_streak", page = "miles", name = "Streak", when = "Every 5 in a row", title = "%d in a Row!", tier = 5, new = true,
+    prio = 5, slot = function(n) return string.format("streak_%02d", n or 5) end },
+  { id = "ms_session", page = "miles", name = "Kills today", when = "Every 5 kills", title = "%d Kills Today!", tier = 3, new = true,
+    prio = 4, slot = function(n) return string.format("session_%02d", n or 5) end },
+  { id = "kill", page = "special", name = "Kill", when = "Any other kill", title = "Kill", tier = 0, slot = "kill" },
+  { id = "david", page = "special", name = "David vs Goliath", when = "Enemy 5+ levels above you", title = "David vs Goliath!", tier = 4, new = true, prio = 1, slot = "david_vs_goliath" },
+  { id = "captured", page = "special", name = "Area captured", when = "You take over a zone", title = "Area Captured!", tier = 3, new = true, prio = 2, slot = "area_captured" },
+  { id = "liberated", page = "special", name = "Area liberated", when = "You win back a zone", title = "Area Liberated!", tier = 5, new = true, prio = 3, slot = "area_liberated" },
+  { id = "death", page = "deaths", name = "You died", when = "An enemy killed you", title = "You have been slain!", tier = "death", slot = "death" },
+  { id = "nemesis", page = "deaths", name = "Nemesis", when = "Same enemy, 5th time or more", title = "Nemesis!", tier = "death", new = true, prio = 1, slot = "nemesis" },
+  { id = "lowfail", page = "deaths", name = "Low-level fail", when = "Enemy 10+ levels below you", title = "Low-level Fail!", tier = "death", new = true, prio = 2, slot = "low_level_fail" },
+  { id = "gravity", page = "deaths", name = "Gravity fail", when = "You fell to your death", title = "Gravity Fail!", tier = "death", new = true, prio = 1, slot = "gravity_fail" },
+  { id = "enemy_slain", page = "fcalls", name = "Enemy slain", when = "A friend got a kill", title = "An enemy has been slain!", tier = 1, slot = "an_enemy_has_been_slain" },
+  { id = "ally_slain", page = "fcalls", name = "Ally slain", when = "A friend died", title = "An ally has been slain!", tier = "death", slot = "an_ally_has_been_slain" },
 }
+local CALL = {}
+for _, c in ipairs(Announce.CALLS) do CALL[c.id] = c end
+Announce.CALL = CALL
+
+-- the new 4.0.0 voice lines and what they say (they still need the owner's recordings; DSD ships stand-ins)
+Announce.NEW_LINES = {
+  session_05 = "Five kills today. Warming up!", session_10 = "Ten kills today!", session_15 = "Fifteen kills today. Busy day!",
+  session_20 = "Twenty kills today. Somebody stop them!", session_25 = "Twenty-five kills today!",
+  session_30 = "Thirty kills today. This is a massacre!", session_35 = "Thirty-five kills today!",
+  session_40 = "Forty kills today. Legendary!", session_45 = "Forty-five kills today!",
+  session_50 = "Fifty kills today. Go to bed!",
+  streak_05 = "Five in a row!", streak_10 = "Ten in a row without dying!", streak_15 = "Fifteen in a row!",
+  streak_20 = "Twenty in a row. Untouchable!", streak_25 = "Twenty-five in a row!", streak_30 = "Thirty in a row. Are you even human?",
+  streak_35 = "Thirty-five in a row!", streak_40 = "Forty in a row!", streak_45 = "Forty-five in a row!",
+  streak_50 = "Fifty in a row. Immortal!",
+  lifetime_0100 = "One hundred kills!", lifetime_0200 = "Two hundred kills!", lifetime_0300 = "Three hundred kills!",
+  lifetime_0400 = "Four hundred kills!", lifetime_0500 = "Five hundred kills. Half way to a thousand!",
+  lifetime_0600 = "Six hundred kills!", lifetime_0700 = "Seven hundred kills!", lifetime_0800 = "Eight hundred kills!",
+  lifetime_0900 = "Nine hundred kills!", lifetime_1000 = "One thousand kills. Thousand slayer!",
+  nemesis = "Him again? Your nemesis strikes again!", david_vs_goliath = "David versus Goliath!",
+  low_level_fail = "Killed by a lowbie. Embarrassing!", gravity_fail = "Gravity wins again!",
+  area_captured = "Area captured!", area_liberated = "Area liberated!",
+}
+
+----------------------------------------------------------------------------------------------------
+-- Settings per call and presets
+----------------------------------------------------------------------------------------------------
+
+Announce.PRESETS = { "default", "fbonly", "off", "custom" }
+
+-- a call's settings as they apply now: { v = voice, p = popup, s = "dsd" or "01" ... }
+function Announce.pref(id)
+  local s = Core.S()
+  local preset = s.preset or "default"
+  if preset == "custom" then
+    local c = s.calls and s.calls[id]
+    if type(c) == "table" then return { v = c.v ~= false, p = c.p ~= false, s = c.s or "dsd" } end
+    return { v = true, p = true, s = "dsd" }
+  end
+  local own = s.calls and s.calls[id]
+  local file = type(own) == "table" and own.s or "dsd"
+  if preset == "off" then return { v = false, p = false, s = file } end
+  if preset == "fbonly" then
+    local on = id == "first_blood" or id == "friend_first_blood"
+    return { v = on, p = on, s = file }
+  end
+  return { v = true, p = true, s = file }
+end
+
+-- change one call (voice, popup or sound): the preset becomes Custom, keeping what was on before
+function Announce.setPref(id, field, value)
+  local s = Core.S()
+  if s.preset ~= "custom" then
+    local now = {}
+    for _, c in ipairs(Announce.CALLS) do now[c.id] = Announce.pref(c.id) end
+    s.calls = now
+    s.preset = "custom"
+  end
+  s.calls[id] = s.calls[id] or { v = true, p = true, s = "dsd" }
+  s.calls[id][field] = value
+end
+
+function Announce.setPreset(p)
+  local s = Core.S()
+  s.preset = p
+  if p ~= "custom" then
+    -- keep the sound files picked; voice and popup follow the preset
+    for id, c in pairs(s.calls or {}) do if type(c) == "table" then s.calls[id] = { s = c.s } end end
+  end
+end
+
+function Announce.resetCalls(page)
+  local s = Core.S()
+  for _, c in ipairs(Announce.CALLS) do
+    if not page or c.page == page then if s.calls then s.calls[c.id] = nil end end
+  end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Own sound files: Media\Custom\01.ogg, 02.ogg ... (or .mp3), looked for when the game starts. An addon cannot list
+-- a folder, so DSD tries each number: PlaySoundFile answers whether the file is there, and the sound is stopped at
+-- once. New files show only after a full restart of the game.
+----------------------------------------------------------------------------------------------------
+
+Announce.MAX_CUSTOM = 30
+Announce.customFiles = {}          -- { { name = "01", file = path } }
+
+function Announce.scanCustom()
+  local out = {}
+  if not PlaySoundFile then Announce.customFiles = out return out end
+  for i = 1, Announce.MAX_CUSTOM do
+    local name = string.format("%02d", i)
+    for _, ext in ipairs({ ".ogg", ".mp3" }) do
+      local path = CUSTOM .. name .. ext
+      local ok, willPlay, handle = pcall(PlaySoundFile, path, "Master")
+      if ok and willPlay then
+        if handle and StopSound then pcall(StopSound, handle, 0) end
+        out[#out + 1] = { name = name, file = path }
+        break
+      end
+    end
+  end
+  Announce.customFiles = out
+  return out
+end
+
+function Announce.customFile(name)
+  for _, f in ipairs(Announce.customFiles) do if f.name == name then return f.file end end
+  return nil
+end
+
+-- which calls use own file `name`
+function Announce.usedBy(name)
+  local out = {}
+  for _, c in ipairs(Announce.CALLS) do if Announce.pref(c.id).s == name then out[#out + 1] = c end end
+  return out
+end
+
+----------------------------------------------------------------------------------------------------
+-- Sound
+----------------------------------------------------------------------------------------------------
+
+local function volumeDir(v)
+  v = v or 100
+  if v >= 88 then return "" end
+  if v >= 63 then return "v75\\" end
+  if v >= 38 then return "v50\\" end
+  return "v25\\"
+end
+
+local function play(file, ch)
+  if not PlaySoundFile then return false end
+  local ok, willPlay = pcall(PlaySoundFile, file, ch)
+  return ok and willPlay and true or false
+end
+
+-- a voice slot or an effect sound ("fx_whoosh"); custom: one of your own files ("01") instead
+function Announce.sound(slot, force, custom)
+  local s = Core.S()
+  if not force and (not s.sound or (s.volume or 100) <= 0) then return end
+  local ch = s.channel or "Master"
+  if custom and custom ~= "dsd" then
+    local file = Announce.customFile(custom)
+    if file and play(file, ch) then return end
+  end
+  if s.customSounds and not slot:find("^fx_") then  -- before 4.0.0: Media\Custom\<slot>.ogg
+    if play(CUSTOM .. slot .. ".ogg", ch) or play(CUSTOM .. slot .. ".mp3", ch) then return end
+  end
+  play(SOUNDS .. volumeDir(s.volume) .. slot .. ".ogg", ch)
+end
+
+local function cue(delay, slot, allowed)
+  if not allowed then return end
+  C_Timer.After(delay, function() Announce.sound(slot) end)
+end
+
 -- announcer calls ("You have been slain!" and funny variants) when you die in world PvP, one at random: death_01 ... death_10
 Announce.DEATH_LINES = {
   "You have been slain!",
@@ -90,77 +271,20 @@ Announce.KILL_LINES = {
   "Flawless. Well, almost.",
   "Somebody call them a spirit healer!",
 }
-for i = 1, #Announce.KILL_LINES do SLOTS[string.format("kill_%02d", i)] = { title = "KILL", tier = 0 } end
-for i = 1, #Announce.DEATH_LINES do SLOTS[string.format("death_%02d", i)] = { title = "SLAIN", tier = "death" } end
-for i = 1, #Announce.DEATH_LINES_F do SLOTS[string.format("death_f_%02d", i)] = { title = "SLAIN", tier = "death" } end
-Announce.SLOTS = SLOTS
+
+-- every sound slot, for /dsd sounds: the classic lines, then the 4.0.0 lines
 Announce.SLOT_ORDER = { "first_blood", "double_kill", "triple_kill", "ultra_kill", "rampage", "killing_spree",
-  "dominating", "mega_kill", "unstoppable", "wicked_sick", "monster_kill", "godlike", "holy_shit", "kill_01", "kill_02", "kill_03", "kill_04", "kill_05", "kill_06", "kill_07", "kill_08",
-  "kill_09", "kill_10", "an_enemy_has_been_slain", "an_ally_has_been_slain",
-  "death_01", "death_02", "death_03", "death_04", "death_05", "death_06", "death_07", "death_08", "death_09", "death_10",
-  "death_f_01", "death_f_02", "death_f_03", "death_f_04", "death_f_05", "death_f_06", "death_f_07", "death_f_08",
-  "death_f_09", "death_f_10", "death_f_11", "death_f_12" }
-
-----------------------------------------------------------------------------------------------------
--- Sound
-----------------------------------------------------------------------------------------------------
-
-local function volumeDir(v)
-  v = v or 100
-  if v >= 88 then return "" end
-  if v >= 63 then return "v75\\" end
-  if v >= 38 then return "v50\\" end
-  return "v25\\"
-end
-
-local function play(file, ch)
-  if not PlaySoundFile then return false end
-  local ok, willPlay = pcall(PlaySoundFile, file, ch)
-  return ok and willPlay and true or false
-end
-
--- "WoW sounds" mode (Core.S().voiceMode == "wow"): no voice lines at all, the game's own sounds instead, by
--- what happened. SOUNDKIT ids from the client (names first, the number if the name is missing).
-local GAME_SOUNDS = {
-  firstBlood = { "RAID_WARNING", 8959 },          -- the raid warning horn
-  multi      = { "PVP_THROUGH_QUEUE", 8459 },     -- the battleground "ready" fanfare
-  streak     = { "LEVELUPSOUND", 888 },           -- the level-up chime
-  kill       = { "IG_QUEST_LIST_COMPLETE", 878 }, -- quest complete
-  allyDown   = { "ALARM_CLOCK_WARNING_3", 12867 },-- alarm bell
-  death      = { "READY_CHECK", 8960 },           -- ready check (time to run back)
-}
-local CATEGORY = {
-  first_blood = "firstBlood", double_kill = "multi", triple_kill = "multi", ultra_kill = "multi", rampage = "multi",
-  killing_spree = "streak", dominating = "streak", mega_kill = "streak", unstoppable = "streak", wicked_sick = "streak",
-  monster_kill = "streak", godlike = "streak", holy_shit = "streak",
-  an_enemy_has_been_slain = "kill", an_ally_has_been_slain = "allyDown",
-}
-local function gameSound(slot)
-  local cat = CATEGORY[slot] or (slot:find("^kill_") and "kill") or (slot:find("^death_") and "death") or nil
-  return cat and GAME_SOUNDS[cat]
-end
-Announce.GAME_SOUNDS = GAME_SOUNDS
-
--- a voice slot or an effect sound ("fx_whoosh"); custom files only replace voice slots
-function Announce.sound(slot, force)
-  local s = Core.S()
-  if not force and (not s.sound or (s.volume or 100) <= 0) then return end
-  local ch = s.channel or "Master"
-  if s.voiceMode == "wow" and SLOTS[slot] then
-    local g = gameSound(slot)
-    local id = g and ((SOUNDKIT and SOUNDKIT[g[1]]) or g[2])
-    if id and PlaySound then pcall(PlaySound, id, ch) end
-    return
-  end
-  if s.customSounds and SLOTS[slot] then
-    if play(CUSTOM .. slot .. ".ogg", ch) or play(CUSTOM .. slot .. ".mp3", ch) then return end
-  end
-  play(SOUNDS .. volumeDir(s.volume) .. slot .. ".ogg", ch)
-end
-
-local function cue(delay, slot, allowed)
-  if not allowed then return end
-  C_Timer.After(delay, function() Announce.sound(slot) end)
+  "dominating", "mega_kill", "unstoppable", "wicked_sick", "monster_kill", "godlike", "holy_shit" }
+for i = 1, #Announce.KILL_LINES do table.insert(Announce.SLOT_ORDER, string.format("kill_%02d", i)) end
+table.insert(Announce.SLOT_ORDER, "an_enemy_has_been_slain")
+table.insert(Announce.SLOT_ORDER, "an_ally_has_been_slain")
+for i = 1, #Announce.DEATH_LINES do table.insert(Announce.SLOT_ORDER, string.format("death_%02d", i)) end
+for i = 1, #Announce.DEATH_LINES_F do table.insert(Announce.SLOT_ORDER, string.format("death_f_%02d", i)) end
+do
+  local new = {}
+  for slot in pairs(Announce.NEW_LINES) do new[#new + 1] = slot end
+  table.sort(new)
+  for _, slot in ipairs(new) do table.insert(Announce.SLOT_ORDER, slot) end
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -209,6 +333,16 @@ local function build()
   pop.flames = tex(pop, "spree_flames.tga", "BORDER", 0, true)
   pop.smoke = tex(pop, "fx_smoke_puff.tga", "BACKGROUND", 2, false)
   pop.slash = tex(pop, "fx_slash.tga", "ARTWORK", 2, true)
+  -- the enemy's class in a ring over the title (First Blood and the bigger calls, fire style)
+  pop.ring = pop:CreateTexture(nil, "ARTWORK", nil, 3)
+  pop.ring:SetTexture(MEDIA .. "ring")
+  pop.ring:SetSize(46, 46)
+  pop.ring:SetPoint("CENTER", pop, "CENTER", 0, 66)
+  pop.ring:Hide()
+  pop.cls = pop:CreateTexture(nil, "ARTWORK", nil, 4)
+  pop.cls:SetSize(28, 28)
+  pop.cls:SetPoint("CENTER", pop.ring, "CENTER", 0, 0)
+  pop.cls:Hide()
   pop.sparks = {}
   for i = 1, SPARKS do
     local a = (i / SPARKS) * math.pi * 2 + math.random() * 0.3
@@ -260,7 +394,7 @@ local function build()
   pop.moveHint = pop.textLayer:CreateFontString(nil, "OVERLAY")
   pop.moveHint:SetPoint("BOTTOM", pop, "BOTTOM", 0, 4)
   setFont(pop.moveHint, STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 11, "OUTLINE")
-  pop.moveHint:SetText("Drag me. Click \"Lock popup\" in /dsd settings when done.")
+  pop.moveHint:SetText(DSD.L("Drag me. Click Done in the DSD settings when it sits right."))
   pop.moveHint:Hide()
   pop.moveBg = pop:CreateTexture(nil, "BACKGROUND", nil, -1)
   pop.moveBg:SetAllPoints()
@@ -295,7 +429,7 @@ function Announce.place()
 end
 
 local function hideParts()
-  for _, k in ipairs({ "glow", "rays", "flames", "slash", "smoke" }) do pop[k]:Hide() end
+  for _, k in ipairs({ "glow", "rays", "flames", "slash", "smoke", "ring", "cls" }) do pop[k]:Hide() end
   for _, sp in ipairs(pop.sparks) do sp.t:Hide() end
   pop.card:Hide()
   pop.dialog:Hide()
@@ -321,6 +455,10 @@ local function begin(item)
     pop.title:SetTextColor(c[1], c[2], c[3])
     pop.sub:SetTextColor(1, 0.92, 0.80)
     pop.count:SetTextColor(1, 0.75, 0.35)
+    if item.class and type(item.tier) == "number" and item.tier >= 1 and DSD.Theme then
+      pop.ring:Show()
+      if DSD.Theme.setClassTexture(pop.cls, item.class) then pop.cls:Show() end
+    end
   elseif style == "modern" then
     setFont(pop.title, STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 28, "OUTLINE")
     pop.card:Show()
@@ -344,7 +482,7 @@ local function begin(item)
 
   local s = Core.S()
   local soundOn = not item.silent
-  if item.voice and soundOn then Announce.sound(item.voice) end
+  if item.voice and soundOn then Announce.sound(item.voice, false, item.custom) end
   if soundOn and not item.noFx then
     if style == "fire" then
       cue(0, "fx_whoosh", true)
@@ -457,13 +595,14 @@ function Announce.update(elapsed)
 end
 
 ----------------------------------------------------------------------------------------------------
+----------------------------------------------------------------------------------------------------
 -- What gets announced
 ----------------------------------------------------------------------------------------------------
 
 local function enqueue(item)
-  if not Core.S().popups then
+  if not Core.S().popups or item.noPopup then
     -- popups off: the voice still plays
-    if item.voice and not item.silent then Announce.sound(item.voice) end
+    if item.voice and not item.silent then Announce.sound(item.voice, false, item.custom) end
     return
   end
   build()
@@ -474,16 +613,14 @@ end
 Announce.enqueue = enqueue
 
 function Announce.classColored(name, classFile)
-  local c = classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
-  if c and c.colorStr then return "|c" .. c.colorStr .. name .. "|r" end
+  if DSD.Theme then return DSD.Theme.classText(name or "?", classFile) end
   return name or "?"
 end
 
 function Announce.foeText(r)
   local parts = {}
-  if r.fl then parts[#parts + 1] = "Lv " .. r.fl end
-  local cls = r.fc and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[r.fc]
-  if cls then parts[#parts + 1] = cls end
+  if r.fl then parts[#parts + 1] = L("Level %s", r.fl > 0 and r.fl or "??") end
+  if r.fc and DSD.Theme then parts[#parts + 1] = DSD.Theme.className(r.fc) end
   local foe = Announce.classColored(r.foe or "?", r.fc)
   if #parts > 0 then foe = foe .. " (" .. table.concat(parts, " ") .. ")" end
   return foe
@@ -491,33 +628,7 @@ end
 
 local function rumbleText(r)
   if not r.rumble then return nil end
-  return string.format("RUMBLE  %d vs %d", 1 + #(r.allies or {}), #(r.enemies or {}))
-end
-
-function Announce.ownKill(rec, slots)
-  for i, slot in ipairs(slots) do
-    local meta = SLOTS[slot] or SLOTS.kill
-    local count
-    if rec.st and rec.st >= 3 then count = rec.st .. " kills without dying" end
-    if slot == "double_kill" or slot == "triple_kill" or slot == "ultra_kill" or slot == "rampage" then
-      count = (rec.mk or 2) .. " kills in a row"
-    end
-    local rt = rumbleText(rec)
-    if rt then count = count and (count .. "  ·  " .. rt) or rt end
-    local voice, title = slot, meta.title
-    if slot == "kill" then                    -- a plain kill: a random pep line, short ones as the title
-      local line
-      voice, line = Announce.killLine()
-      if #line <= 22 then title = line:upper() end
-    end
-    enqueue({ title = title, tier = meta.tier, voice = voice,
-      sub = (i == 1) and ("You killed " .. Announce.foeText(rec)) or nil, count = count, noFx = i > 1 })
-  end
-end
-
-function Announce.assist(rec)
-  enqueue({ title = "ASSIST", tier = "assist", sub = Announce.foeText(rec) .. ", finished by " .. (rec.by or "?"),
-    count = rumbleText(rec), small = true })
+  return string.format("%d vs %d", 1 + #(r.allies or {}), #(r.enemies or {}))
 end
 
 local lastKillLine
@@ -526,13 +637,14 @@ function Announce.killLine()
   local i = math.random(1, n)
   if i == lastKillLine and n > 1 then i = i % n + 1 end
   lastKillLine = i
-  return string.format("kill_%02d", i), Announce.KILL_LINES[i]
+  return string.format("kill_%02d", i), L(Announce.KILL_LINES[i])
 end
 
 local lastDeathLine
--- which set: Core.S().deathCalls = "male" | "female" | "mixed" | "off"
+-- which set: Core.S().deathCalls = "male" | "female" | "mixed" (both)
 function Announce.deathLine()
   local set = Core.S().deathCalls or "mixed"
+  if set == "off" then return nil end
   local pool = {}
   if set == "male" or set == "mixed" then
     for i, l in ipairs(Announce.DEATH_LINES) do pool[#pool + 1] = { string.format("death_%02d", i), l } end
@@ -540,92 +652,210 @@ function Announce.deathLine()
   if set == "female" or set == "mixed" then
     for i, l in ipairs(Announce.DEATH_LINES_F) do pool[#pool + 1] = { string.format("death_f_%02d", i), l } end
   end
-  if #pool == 0 then return nil end
   local i = math.random(1, #pool)
   if pool[i][1] == lastDeathLine and #pool > 1 then i = i % #pool + 1 end   -- never the same line twice in a row
   lastDeathLine = pool[i][1]
-  return pool[i][1], pool[i][2]
+  return pool[i][1], L(pool[i][2])
 end
 
-function Announce.death(rec)
-  local ended = Core.run.ended or 0
-  local voice, line
-  voice, line = Announce.deathLine()
-  -- a short line is the title itself; a long one goes under it
-  local title, quote = "YOU HAVE BEEN SLAIN!", nil
-  if line and #line <= 26 then title = line:upper() elseif line then quote = "\"" .. line .. "\"" end
-  local streak = (ended >= 3) and ("your " .. ended .. " kill streak ended") or nil
-  enqueue({ title = title, tier = "death", voice = voice, sub = "by " .. Announce.foeText(rec),
-    count = (quote and streak) and (quote .. "  ·  " .. streak) or quote or streak })
+-- the sound slot of a call (n: the milestone's number)
+function Announce.slotOf(id, n)
+  local c = CALL[id]
+  if not c then return id end
+  if type(c.slot) == "function" then return c.slot(n) end
+  if id == "kill" then return (Announce.killLine()) end
+  if id == "death" then return (Announce.deathLine()) end
+  return c.slot
 end
 
--- "Kill streak: 4 (Dominating!)" / "Double Kill! · kill streak 2" from a kill record's streak and multi-kill
+-- one popup for a call; voiced: whether its voice may play (the voice lines setting decides)
+local function item(id, voiced, fields)
+  local c = CALL[id]
+  local p = Announce.pref(id)
+  local it = fields or {}
+  it.call = id
+  it.tier = it.tier or c.tier
+  it.title = it.title or L(c.title)
+  if voiced and p.v then
+    it.voice = it.voice or Announce.slotOf(id, it.n)
+    it.custom = p.s
+  else
+    it.voice = nil
+  end
+  it.noPopup = not p.p
+  if it.noPopup and not it.voice then return nil end
+  return it
+end
+
+-- the best of the new calls that fit, by priority
+local function bestNew(list)
+  local best
+  for _, x in ipairs(list) do
+    local c = CALL[x.id]
+    if c and (not best or c.prio > CALL[best.id].prio) then best = x end
+  end
+  return best
+end
+
+local function voiceSet() return Core.S().voiceSet or "mixed" end
+
+-- your kill. ctx: firstBlood, multi, streak, milestones { lifetime, streak, session }, goliath, captured, liberated
+function Announce.ownKill(rec, ctx)
+  ctx = ctx or {}
+  local classic = Core.callouts({ firstBlood = ctx.firstBlood, multi = ctx.multi or rec.mk or 1, streak = ctx.streak or rec.st or 1 })
+  local news = {}
+  local m = ctx.milestones or {}
+  if m.lifetime then news[#news + 1] = { id = "ms_lifetime", n = m.lifetime } end
+  if m.streak then news[#news + 1] = { id = "ms_streak", n = m.streak } end
+  if m.session then news[#news + 1] = { id = "ms_session", n = m.session } end
+  if ctx.liberated then news[#news + 1] = { id = "liberated", zone = ctx.liberated } end
+  if ctx.captured then news[#news + 1] = { id = "captured", zone = ctx.captured } end
+  if ctx.goliath then news[#news + 1] = { id = "david" } end
+  local best = bestNew(news)
+  local set = voiceSet()
+  local foe = L("You killed %s", Announce.foeText(rec))
+  local streakText = (rec.st and rec.st >= 3) and L("%d in a row", rec.st) or nil
+  local rt = rumbleText(rec)
+  local function count(text) if rt then return text and (text .. "  ·  " .. rt) or rt end return text end
+  local out = {}
+  if best and set ~= "classic" then
+    -- mixed or new: the new line replaces the old ones on this kill
+    local c = CALL[best.id]
+    local title = c.title:find("%%d") and L(c.title, best.n or 0) or L(c.title)
+    local note
+    if best.zone and DSD.Stats then note = DSD.Stats.zoneName(best.zone) end
+    if best.id == "david" and rec.fl and rec.ml then note = L("%d levels above you", math.max(5, rec.fl - rec.ml)) end
+    local olds = {}
+    for _, slot in ipairs(classic) do if slot ~= "kill" then olds[#olds + 1] = L(CALL[slot] and CALL[slot].name or slot) end end
+    if #olds > 0 then note = (note and (note .. "  ·  ") or "") .. table.concat(olds, ", ") end
+    out[#out + 1] = item(best.id, true, { n = best.n, title = title, sub = foe, count = count(note or streakText), class = rec.fc })
+  else
+    -- the classic calls, one after the other; in "new lines only" they show without their voice
+    local voiced = set ~= "new"
+    for i, slot in ipairs(classic) do
+      local c = CALL[slot] or CALL.kill
+      local cnt = streakText
+      if c.page == "multi" then cnt = L("%d kills in a row", rec.mk or 2) end
+      local title
+      if slot == "kill" then
+        local voice, line = Announce.killLine()
+        title = (#line <= 24) and line or L("Kill")
+        local it = item("kill", voiced, { title = title, voice = voice, sub = (i == 1) and foe or nil, count = count(cnt), small = true,
+          class = rec.fc, noFx = i > 1 })
+        out[#out + 1] = it
+      else
+        out[#out + 1] = item(slot, voiced, { sub = (i == 1) and foe or nil, count = count(cnt), class = rec.fc, noFx = i > 1 })
+      end
+    end
+    -- in "classic" a new call still shows, without its voice
+    if best and set == "classic" then
+      local c = CALL[best.id]
+      local title = c.title:find("%%d") and L(c.title, best.n or 0) or L(c.title)
+      out[#out + 1] = item(best.id, false, { n = best.n, title = title, sub = foe, noFx = true, class = rec.fc })
+    end
+  end
+  for _, it in ipairs(out) do if it then enqueue(it) end end
+  return out
+end
+
+function Announce.assist(rec)
+  enqueue({ title = L("Assist"), tier = "assist", sub = L("%s, finished by %s", Announce.foeText(rec), rec.by or "?"),
+    count = rumbleText(rec), small = true })
+end
+
+-- your death by an enemy player. ctx: nemesis (how often this enemy killed you), lowfail, ended (your streak)
+function Announce.death(rec, ctx)
+  ctx = ctx or {}
+  local ended = ctx.ended or (Core.run and Core.run.ended) or 0
+  local set = voiceSet()
+  local news = {}
+  if ctx.lowfail then news[#news + 1] = { id = "lowfail" } end
+  if (ctx.nemesis or 0) >= (DSD.Stats and DSD.Stats.NEMESIS_AT or 5) then news[#news + 1] = { id = "nemesis" } end
+  local best = bestNew(news)
+  local by = L("Killed by %s", Announce.foeText(rec))
+  local streak = (ended >= 3) and L("Your streak ended at %d", ended) or nil
+  local out
+  if best and set ~= "classic" then
+    local note = best.id == "nemesis" and L("Killed you %d times", ctx.nemesis or 5)
+      or L("%d levels below you", math.max(10, (rec.ml or 0) - (rec.fl or 0)))
+    out = item(best.id, true, { sub = by, count = streak and (note .. "  ·  " .. streak) or note, small = true })
+  else
+    local voice, line = Announce.deathLine()
+    local title, quote = L("You have been slain!"), nil
+    if line and #line <= 26 then title = line elseif line then quote = "\"" .. line .. "\"" end
+    out = item("death", set ~= "new", { title = title, voice = voice, sub = by,
+      count = (quote and streak) and (quote .. "  ·  " .. streak) or quote or streak, small = true })
+    if best and set == "classic" then
+      local extra = item(best.id, false, { sub = by, small = true, noFx = true })
+      if extra then enqueue(extra) end
+    end
+  end
+  if out then enqueue(out) end
+  return out
+end
+
+-- you fell to your death: no death in your stats, only this call
+function Announce.fall()
+  local it = item("gravity", voiceSet() ~= "classic", { sub = L("Falling does not count. Your streak goes on."), small = true })
+  if it then enqueue(it) end
+  return it
+end
+
+-- "Kill streak: 4 (Dominating!)" from a kill record's streak and multi-kill
 function Announce.streakText(r)
   local st, mk = r.st or 1, r.mk or 1
-  local slots = Core.callouts({ streak = st, multi = mk })
   local calls = {}
-  for _, slot in ipairs(slots) do
-    local meta = SLOTS[slot]
-    if meta and slot ~= "kill" and slot ~= "first_blood" then calls[#calls + 1] = meta.title end
+  for _, slot in ipairs(Core.callouts({ streak = st, multi = mk })) do
+    local c = CALL[slot]
+    if c and slot ~= "kill" and slot ~= "first_blood" then calls[#calls + 1] = L(c.name) end
   end
-  return string.format("Kill streak: %d", st) .. (#calls > 0 and ("  (" .. table.concat(calls, ", ") .. ")") or "")
+  return L("Kill streak: %d", st) .. (#calls > 0 and ("  (" .. table.concat(calls, ", ") .. ")") or "")
 end
 
--- a friend's kill or death, live from sync: "An enemy has been slain" / "An ally has been slain".
--- The day's first kill in the friend group is First Blood for everyone, with its sound, whoever made it. Each
--- addon calls it once a day: if two friends kill within the same moment, the one whose record arrives first is
--- called out, and the stats then show whoever was really first by the records' times.
+-- a friend's kill or death, live from sync. The day's first kill in the friend group is First Blood for everyone,
+-- whoever made it (each addon calls it once a day). With "Same as my calls" a friend's kill plays the calls your own
+-- kill would (their multi-kill and streak), each as you set them; else "An enemy has been slain".
 function Announce.friendEvent(r)
   local s = Core.S()
+  local cls = (DSDDB.chars[r.who] or {}).class
+  local name = Announce.classColored(r.who, cls)
   if r.kind == "K" and r.t then
     local day = Core.dayKey(r.t)
     DSDDB.fbSeen = DSDDB.fbSeen or {}
     local fb = Core.firstBlood(day)
     if not DSDDB.fbSeen[day] and fb and fb.id == r.id then
       DSDDB.fbSeen[day] = r.id
-      enqueue({ title = "FIRST BLOOD!", tier = 1, voice = "first_blood",
-        sub = Announce.classColored(r.who, (DSDDB.chars[r.who] or {}).class) .. " drew first blood on " .. Announce.foeText(r),
-        count = (r.z and ("in " .. r.z .. "  ·  ") or "") .. "a new day begins" })
-      return
+      local it = item("friend_first_blood", true, { title = L("First Blood!"),
+        sub = L("%s drew first blood on %s", name, Announce.foeText(r)), count = L("A new day begins"), class = r.fc })
+      if it then enqueue(it) end
+      return it
     end
   end
-  local voice = (r.kind == "K") and "an_enemy_has_been_slain" or (r.kind == "D") and "an_ally_has_been_slain" or nil
-  if not voice then return end
-  local silent = not s.friendSounds
-  -- the friend's own announcer: their multi-kill / streak calls, or a pep line for a plain kill
-  local calls
-  if r.kind == "K" and s.friendAnnouncer and not silent then
-    calls = {}
-    for _, slot in ipairs(Core.callouts({ streak = r.st or 1, multi = r.mk or 1 })) do
-      calls[#calls + 1] = (slot == "kill") and (Announce.killLine()) or slot
-    end
-  end
-  if calls and not s.friendPopups then
-    Announce.sound(calls[#calls])          -- no popups: only the biggest call, so the voices don't overlap
+  if r.kind ~= "K" and r.kind ~= "D" then return end
+  if not s.friendSounds then
+    -- the friends' calls are switched off
     return
   end
-  if not s.friendPopups then
-    if not silent then Announce.sound(voice) end
-    return
+  if r.kind == "D" then
+    local it = item("ally_slain", true, { title = L("%s was slain", r.who), sub = L("Killed by %s", Announce.foeText(r)),
+      small = true, noFx = true })
+    if it then enqueue(it) end
+    return it
   end
-  if r.kind == "K" then
-    -- the title shows their streak call when they have one, the voice is the ally notification
-    local slots = Core.callouts({ streak = r.st or 1, multi = r.mk or 1 })
-    local meta = SLOTS[slots[#slots]] or SLOTS.kill
-    enqueue({ title = "An enemy has been slain!", tier = meta.tier,
-      voice = calls and calls[1] or voice, silent = silent, small = true, noFx = true,
-      sub = Announce.classColored(r.who, (DSDDB.chars[r.who] or {}).class) .. " killed " .. Announce.foeText(r)
-        .. (r.z and (" in " .. r.z) or ""),
-      count = Announce.streakText(r) .. (rumbleText(r) and ("  ·  " .. rumbleText(r)) or "") })
-    -- a multi-kill and a streak on the same kill: the second call follows as its own small popup
-    for i = 2, #(calls or {}) do
-      local m = SLOTS[slots[i]] or SLOTS.kill
-      enqueue({ title = r.who .. ": " .. m.title, tier = m.tier, voice = calls[i], small = true, noFx = true })
-    end
+  local calls = Core.callouts({ streak = r.st or 1, multi = r.mk or 1 })
+  local big = calls[#calls]
+  local it
+  if s.friendAnnouncer and big ~= "kill" then
+    local c = CALL[big]
+    it = item(big, true, { title = r.who .. ": " .. L(c.title), sub = L("Killed %s", Announce.foeText(r)),
+      count = (r.st and r.st >= 3) and L("%d in a row", r.st) or nil, small = true, noFx = true, tier = c.tier })
   else
-    enqueue({ title = r.who .. " was slain", tier = "death", voice = voice, silent = silent, small = true, noFx = true,
-      sub = "by " .. Announce.foeText(r) .. (r.z and (" in " .. r.z) or "") })
+    local c = CALL.enemy_slain
+    it = item("enemy_slain", true, { title = L(c.title), sub = L("%s killed %s", name, Announce.foeText(r)),
+      count = Announce.streakText(r), small = true, noFx = true })
   end
+  if it then enqueue(it) end
+  return it
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -643,19 +873,43 @@ function Announce.testNext()
   sim.multi = (sim.lastAt and GetTime() - sim.lastAt <= (Core.S().multiWindow or 18)) and sim.multi + 1 or 1
   sim.lastAt = GetTime()
   local f = FOES[(sim.kills - 1) % #FOES + 1]
-  local rec = { foe = f[1], fc = f[2], fl = f[3], st = sim.streak, mk = sim.multi,
+  local rec = { foe = f[1], fc = f[2], fl = f[3], ml = 33, st = sim.streak, mk = sim.multi,
     rumble = sim.kills % 3 == 0 or nil, allies = { "Friend One" }, enemies = { f[1], "Someone Else" } }
-  Announce.ownKill(rec, Core.callouts(sim))
+  Announce.ownKill(rec, { firstBlood = sim.firstBlood, multi = sim.multi, streak = sim.streak,
+    milestones = DSD.Stats and DSD.Stats.milestones(nil, sim.streak, sim.kills) or {} })
   return sim.streak
 end
 
 function Announce.testReset() sim.kills, sim.streak, sim.multi, sim.lastAt = 0, 0, 0, nil end
 
--- every voice line in order
+-- one call as it would come: popup and voice, whatever the presets say (the Test buttons in the settings)
+function Announce.testCall(id)
+  local c = CALL[id]
+  if not c then return end
+  local p = Announce.pref(id)
+  local f = FOES[math.random(#FOES)]
+  local rec = { foe = f[1], fc = f[2], fl = f[3] }
+  local title = c.title:find("%%d") and L(c.title, ({ ms_lifetime = 100, ms_streak = 5, ms_session = 5 })[id] or 5) or L(c.title)
+  local n = ({ ms_lifetime = 100, ms_streak = 5, ms_session = 5 })[id]
+  local sub = (c.page == "deaths") and L("Killed by %s", Announce.foeText(rec)) or L("You killed %s", Announce.foeText(rec))
+  if c.page == "fcalls" or id == "friend_first_blood" then sub = L("Kira Stonewell killed %s", Announce.foeText(rec)) end
+  local small = id == "kill" or c.page == "deaths" or c.page == "fcalls"
+  local voice = Announce.slotOf(id, n)
+  if id == "kill" then local v, line = Announce.killLine() voice = v if #line <= 24 then title = line end end
+  enqueue({ title = title, tier = c.tier, voice = voice, custom = p.s, sub = sub, count = L("Test"), class = rec.fc,
+    small = small })
+end
+
+-- your own file `name` on its own
+function Announce.testFile(name)
+  local f = Announce.customFile(name)
+  if f then play(f, Core.S().channel or "Master") end
+end
+
+-- every voice line in order (/dsd sounds)
 function Announce.testAll()
   for _, slot in ipairs(Announce.SLOT_ORDER) do
-    local meta = SLOTS[slot]
-    enqueue({ title = meta.title, tier = meta.tier, voice = slot, sub = "Sound test: " .. slot .. ".ogg", noFx = true })
+    enqueue({ title = slot, tier = 0, voice = slot, sub = L("Sound test: %s", slot .. ".ogg"), noFx = true, small = true })
   end
 end
 
@@ -663,8 +917,8 @@ function Announce.unlock()
   build()
   Announce.moving = false
   queue = {}
-  begin({ title = "DOUBLE KILL!", tier = 2, sub = "You killed Somebody (Lv 30 Rogue)", count = "Popup position",
-    silent = true })
+  begin({ title = L("Mega Kill!"), tier = 3, sub = L("You killed %s", "Grimtusk Bloodaxe"), count = L("Popup position"),
+    silent = true, class = "WARRIOR" })
   Announce.update(0.5)
   Announce.moving = true
   pop:SetAlpha(1)

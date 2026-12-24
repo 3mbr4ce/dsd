@@ -33,11 +33,15 @@ local function boot(env)
 end
 local a, b = boot(A), boot(B)
 
--- first start: empty dashboard, open, Add Friend visible
-check("dashboard opens on first start", A.DSDMainFrame and A.DSDMainFrame:IsShown())
-check("welcome said", A.chat[#A.chat] and A.chat[#A.chat]:find("Add Friend"))
-local dash = a.UI.pages.dashboard
-check("dashboard is the active tab", a.UI.activeTab == "dashboard")
+-- first start: the three quick choices, then Home
+check("first start screen opens", A.DSDMainFrame and A.DSDMainFrame:IsShown() and a.UI.ui.first == true)
+check("first start: tabs hidden", not a.UI.ui.tabs.home:IsShown())
+a.UI.pages.first.cards[2]:Click()
+check("first start: preset picked", A.DSDDB.settings.preset == "fbonly")
+a.UI.pages.first.cards[1]:Click()
+a.UI.pages.first.start:Click()
+check("first start done", A.DSDDB.settings.setupDone == true and a.UI.activeTab == "home" and not a.UI.ui.first)
+b.UI.pages.first.start:Click()
 
 -- add friends
 local ok, msg = a.Core.addFriend("kara stone")
@@ -93,8 +97,10 @@ local function lastVoices(env, from)
 end
 local expect = {
   [2] = { "double_kill" }, [3] = { "triple_kill", "killing_spree" }, [4] = { "ultra_kill", "dominating" },
-  [5] = { "rampage", "mega_kill" }, [6] = { "rampage", "unstoppable" }, [7] = { "rampage", "wicked_sick" },
-  [8] = { "rampage", "monster_kill" }, [9] = { "rampage", "godlike" }, [10] = { "rampage", "holy_shit" },
+  -- 5 and 10: the new milestone line ("5 in a row") replaces the old lines of that kill (voice lines: Mixed)
+  [5] = { "streak_05" }, [6] = { "rampage", "unstoppable" }, [7] = { "rampage", "wicked_sick" },
+  [8] = { "rampage", "monster_kill" }, [9] = { "rampage", "godlike" }, [10] = { "streak_10" },
+  [11] = { "rampage", "holy_shit" }, [12] = { "rampage", "holy_shit" },
 }
 for k = 2, 12 do
   local g = "Player-9-E" .. k
@@ -104,17 +110,11 @@ for k = 2, 12 do
   A.fire("PARTY_KILL", "Player-1-Ember", g)
   M.advance(4)   -- the popups take their time; voices play as each popup starts
   local v = lastVoices(A, before)
-  if expect[k] then
-    check("callouts at kill " .. k, table.concat(v, ",") == table.concat(expect[k], ","), table.concat(v, ","))
-  else
-    local isStreak = false
-    for _, s in ipairs(a.STREAK_ORDER) do if v[2] == s then isStreak = true end end
-    check("random streak call after 10 (kill " .. k .. ")", v[1] == "rampage" and isStreak, table.concat(v, ","))
-  end
+  check("callouts at kill " .. k, table.concat(v, ",") == table.concat(expect[k], ","), table.concat(v, ","))
 end
 check("best streak", A.DSDDB.best["Ember Brace"] == 12)
 check("current streak shown", a.Core.currentStreaks()["Ember Brace"] == 12 and b.Core.currentStreaks()["Ember Brace"] == 12)
-check("streak text", b.Announce.streakText({ st = 4, mk = 1 }) == "Kill streak: 4  (DOMINATING!)", b.Announce.streakText({ st = 4, mk = 1 }))
+check("streak text", b.Announce.streakText({ st = 4, mk = 1 }) == "Kill streak: 4  (Dominating)", b.Announce.streakText({ st = 4, mk = 1 }))
 local hl = a.Core.highlights()
 check("highlights: first blood today", hl.firstBlood and hl.firstBlood.id == "Ember Brace-1")
 check("highlights: streak list", hl.streaks[1] and hl.streaks[1].who == "Ember Brace" and hl.streaks[1].n == 12)
@@ -244,19 +244,8 @@ check("day 2 KDA", k2["Ember Brace"].k == 1 and k2["Kara Stone"].k == 1, k2["Emb
 check("all-time KDA still totals", a.Core.kda()["Ember Brace"].k == 15, a.Core.kda()["Ember Brace"].k)
 check("days listed", #a.Core.days() == 2)
 a.UI.show(true)
-a.UI.selectTab("dashboard")
-a.UI.stepDay(1)
-check("step to today", a.UI.day == day2, tostring(a.UI.day))
-a.UI.stepDay(1)
-check("step to yesterday", a.UI.day ~= nil and a.UI.day < day2)
-a.UI.stepDay(1)
-check("step wraps to all time", a.UI.day == nil)
-a.UI.openCalendar()
-check("calendar opens", A.DSDCalendar:IsShown())
-A.DSDCalendar.cells[15]:Click()
-a.UI.selectTab("fights")
-a.UI.setDay(day2)
-a.UI.setDay(nil)
+a.UI.selectTab("home")
+check("home tab", a.UI.activeTab == "home" and a.UI.pages.home:IsShown())
 
 -- day 3: A and B kill in the same second, before either hears the other: both call it, the records decide
 M.jump(86400)
@@ -273,12 +262,14 @@ local fa, fb3 = a.Core.firstBlood(day3), b.Core.firstBlood(day3)
 check("tie: both agree on one first blood", fa and fb3 and fa.id == fb3.id, (fa and fa.id) .. " / " .. (fb3 and fb3.id))
 
 -- UI: every page refreshes, every look, popups in every style
-for _, skin in ipairs({ "modern", "classic", "grudge" }) do
-  A.DSDDB.settings.skin = skin
+local TABS = { "home", "map", "fights", "board", "friends", "settings" }
+for _, look in ipairs({ "modern", "blizzard", "grudge" }) do
+  A.DSDDB.settings.look = look
   a.UI.applySettings()
-  for _, tab in ipairs({ "dashboard", "fights", "highlights", "friends", "settings" }) do a.UI.selectTab(tab) end
+  for _, tab in ipairs(TABS) do a.UI.selectTab(tab) end
 end
-check("look switch", a.Style.skin == "grudge")
+check("look switch", a.Theme.look == "grudge")
+A.DSDDB.settings.look = "modern"
 for _, style in ipairs({ "fire", "modern", "classic" }) do
   A.DSDDB.settings.popupStyle = style
   for _ = 1, 3 do a.Announce.testNext() end
@@ -311,8 +302,8 @@ do
   check("own: alts listed", a.Core.alts()[1] == "Ember Alt" and #a.Core.alts() == 1)
   check("own: alt can't be added as friend", not a.Core.addFriend("Ember Alt"))
   check("own: friend still addable", a.Core.isOwn("Kara Stone") == false)
-  a.UI.selectTab("dashboard")
-  check("own: dashboard renders", a.UI.activeTab == "dashboard")
+  a.UI.selectTab("home")
+  check("own: home renders", a.UI.activeTab == "home")
   A.DSDDB.chars["Ember Alt"] = nil
 end
 
@@ -323,34 +314,42 @@ do
   check("profile: class killed most", pr.classKilled[1] and pr.classKilled[1].name == "ROGUE", pr.classKilled[1] and pr.classKilled[1].name)
   check("profile: average level", pr.avgKillLevel and pr.avgKillLevel >= 30 and pr.avgKillLevel <= 33, pr.avgKillLevel)
   check("profile: first bloods", pr.firstBloods >= 1)
-  a.UI.openProfile("Kara Stone")
-  check("profile sheet opens", A.DSDProfile:IsShown())
-  A.DSDProfile:Hide()
-  -- sorting a list by a column, both ways, empty values last
+  a.UI.selectTab("home")
+  a.UI.showProfile("Kara Stone")
+  check("profile: a friend in the sidebar", a.UI.profileName() == "Kara Stone" and a.UI.ui.side:IsShown())
+  a.UI.refreshSide()
+  check("profile: back button for a friend", a.UI.ui.side.back:IsShown())
+  a.UI.showProfile(nil)
+  check("profile: back to you", a.UI.profileName() == "Ember Brace")
+  a.UI.toggleSide()
+  check("profile: hidden", not a.UI.ui.side:IsShown())
+  a.UI.toggleSide()
+  -- sorting a table by a column, both ways
   local holder = A.CreateFrame("Frame")
-  local L = a.UI.list(holder, 5, 20, { { w = 100, key = "Name", sort = function(x) return x.n end },
-    { w = 50, key = "Num", sort = function(x) return x.v end } }, { header = true, render = function() end })
-  L:SetData({ { n = "b", v = 2 }, { n = "A", v = nil }, { n = "c", v = 9 } })
-  L.headerRow.sorters[2]:Click()
-  check("sort: numbers most to least first", L.data[1].v == 9 and L.data[2].v == 2 and L.data[3].v == nil)
-  L.headerRow.sorters[2]:Click()
-  check("sort: click again reverses, empty still last", L.data[1].v == 2 and L.data[3].v == nil)
-  L.headerRow.sorters[1]:Click()
-  check("sort: text A to Z", L.data[1].n == "A" and L.data[3].n == "c")
-  -- search
-  local r = { who = "Ember Brace", kind = "K", foe = "Grim Tusk", fc = "WARRIOR", z = "Hillsbrad Foothills", allies = { "Sir Helps" } }
-  check("search: enemy", a.UI.fightMatches(r, "grim"))
-  check("search: zone and event together", a.UI.fightMatches(r, "hillsbrad kill"))
-  check("search: ally", a.UI.fightMatches(r, "helps"))
-  check("search: no match", not a.UI.fightMatches(r, "tanaris"))
-  for _, tab in ipairs({ "dashboard", "fights", "highlights", "friends", "settings" }) do a.UI.selectTab(tab) end
+  local tb = a.Theme.table(holder, { { key = "n", title = "Name", sort = true, desc = false }, { key = "v", title = "Num", sort = true } }, 20)
+  tb:SetData({ { cells = { n = "b", v = 2 }, sort = { n = "b", v = 2 } }, { cells = { n = "A", v = 0 }, sort = { n = "A", v = -1 } },
+    { cells = { n = "c", v = 9 }, sort = { n = "c", v = 9 } } })
+  tb.heads[2]:Click()
+  check("sort: numbers most to least first", tb.rows[1].data.sort.v == 9 and tb.rows[3].data.sort.v == -1, tb.rows[1].data.sort.v)
+  tb.heads[2]:Click()
+  check("sort: click again reverses", tb.rows[1].data.sort.v == -1)
+  tb.heads[1]:Click()
+  check("sort: text A to Z", tb.rows[1].data.sort.n == "A" and tb.rows[3].data.sort.n == "c", tb.rows[1].data.sort.n)
+  -- fights search and filters
+  local fp = a.UI.pages.fights
+  a.UI.selectTab("fights")
+  fp.search:SetText("grim")
+  local shown = 0 for _, r in ipairs(fp.rows) do if r:IsShown() then shown = shown + 1 end end
+  check("search: enemy", shown >= 1 and fp.rows[1].rec.foe == "Grim Tusk", shown)
+  fp.search:SetText("tanaris")
+  check("search: no match", not fp.rows[1]:IsShown() and fp.empty:IsShown())
+  fp.search:SetText("")
+  fp.seg.buttons[3]:Click()
+  check("filter: deaths", fp.rows[1].rec.kind == "D")
+  fp.seg.buttons[1]:Click()
+  check("fight card", fp.sel ~= nil and fp.card.title:IsShown())
+  for _, tab in ipairs(TABS) do a.UI.selectTab(tab) end
 end
-
--- resizing: pages lay out for a bigger window
-for name, pg in pairs(a.UI.pages) do
-  if pg.layout then pg.layout(1300, 800) pg.layout(a.UI.PAGE_W, a.UI.PAGE_H) end
-end
-check("resize layouts ran", true)
 
 -- manual entries: add a missed kill, remove one of yours; shared and marked for everyone
 do
@@ -370,7 +369,6 @@ do
   check("manual: removed record stops counting", a.Core.kda()["Ember Brace"].k == kBefore and old.removed == x.id)
   check("manual: removal synced", B.DSDDB.records["Ember Brace-2"].removed == x.id and b.Core.kda()["Ember Brace"].k == kBefore)
   check("manual: removal in B's log", b.Core.manualLog(4)[1].kind == "X")
-  check("manual: removal text", b.UI.manualText(b.Core.manualLog(4)[1]):find("removed", 1, true) ~= nil)
   check("manual: cannot remove a friend's record", not a.Core.removeManual("Kara Stone-1"))
   check("manual: cannot remove twice", not a.Core.removeManual(old.id))
   -- a removal that arrives before its record still applies
@@ -385,7 +383,12 @@ do
   local msg = a.Sync.recordMsg(x)
   check("manual: removal message has its target", msg:find("Ember Brace-2", 1, true) ~= nil)
   a.UI.openManual()
-  check("manual panel opens", A.DSDManual:IsShown())
+  check("manual panel opens", a.UI.ui.manual:IsShown())
+  a.UI.ui.manual.add:Click()
+  check("manual panel: needs a name", a.UI.ui.manual:IsShown() and a.UI.ui.manual.msg:GetText() ~= "")
+  a.UI.ui.manual.name:SetText("panel foe")
+  a.UI.ui.manual.add:Click()
+  check("manual panel: added", not a.UI.ui.manual:IsShown() and a.Core.records()[1].foe == "Panel Foe")
   a.UI.selectTab("highlights") a.UI.selectTab("fights")
 end
 
@@ -409,8 +412,16 @@ do
   check("demo: real stats stay out", A.DSDDB.chars["Aric Vale"].level == 38 and not A.DSDDB.chars["Ember Brace"])
   local hd = a.Core.highlights()
   check("demo: first blood today", hd.firstBlood ~= nil)
-  for _, tab in ipairs({ "dashboard", "fights", "highlights", "friends", "settings" }) do a.UI.selectTab(tab) end
-  a.UI.setDay(a.Core.today()) a.UI.setDay(nil)
+  for _, tab in ipairs(TABS) do a.UI.selectTab(tab) end
+  local mp = a.UI.pages.map
+  a.UI.selectTab("map")
+  for v = 1, 2 do for per = 1, 4 do mp.state.view, mp.state.period = v, per mp:Refresh() end end
+  local held = a.Stats.holders("all")
+  local any = next(held)
+  check("demo: friends hold zones", any ~= nil)
+  mp:OpenZone(any, 4)
+  check("demo: a zone opens", mp.state.zone == any)
+  check("demo: points on the board", a.Stats.weekBoard()[1] ~= nil)
   check("demo: friends locked", not a.Core.addFriend("Some One"))
   -- a real kill during demo goes into the real records and is shared with B
   A.units.nameplate60 = { name = "Demo", surname = "Victim", level = 30, class = "ROGUE", race = "Orc", guid = "Player-9-DemoV", enemy = true }
@@ -446,14 +457,147 @@ p0 = #A.played
 a.Announce.sound("godlike")
 check("volume 0 is silent", #A.played == p0)
 
--- WoW sounds mode: no voice lines, game sounds by event
+
+-- 4.0: levels, points, zones, falls, voice line sets, own sound files, streak over /reload, settings, map, German
 A.DSDDB.settings.volume = 100
-A.DSDDB.settings.voiceMode = "wow"
-p0 = #A.played
-a.Announce.sound("first_blood") a.Announce.sound("kill_03") a.Announce.sound("death_f_02")
-check("wow mode plays game sounds", A.played[p0 + 1] == "soundkit:8959" and A.played[p0 + 2] == "soundkit:878"
-  and A.played[p0 + 3] == "soundkit:8960", table.concat(A.played, " ", p0 + 1))
-A.DSDDB.settings.voiceMode = "voices"
+do
+  local St = a.Stats
+  check("grey level 30", St.greyLevel(30) == 22, St.greyLevel(30))
+  check("grey level 60", St.greyLevel(60) == 51 and St.greyLevel(5) == 0)
+  check("grey kill", St.isGrey(20, 30) and not St.isGrey(25, 30))
+  check("goliath and low fail", St.isGoliath(35, 30) and St.isLowFail(20, 30) and not St.isLowFail(21, 30))
+  -- a position on the map, sent to friends
+  A.C_Map = { GetBestMapForUnit = function() return 1424 end,
+    GetPlayerMapPosition = function() return { GetXY = function() return 0.5, 0.25 end } end,
+    GetMapInfo = function(id) return { mapID = id, name = id == 1424 and "Hillsbrad Foothills" or nil } end }
+  local m, x, y = a.Core.position()
+  check("position", m == 1424 and x == 500 and y == 250, tostring(m) .. " " .. tostring(x))
+  A.units.nameplate70 = { name = "Map", surname = "Foe", level = 31, class = "PRIEST", race = "Undead", guid = "Player-9-MapF", enemy = true }
+  A.fire("NAME_PLATE_UNIT_ADDED", "nameplate70")
+  A.fire("PARTY_KILL", "Player-1-Ember", "Player-9-MapF")
+  M.advance(3)
+  local mine = a.Core.records(function(r) return r.foe == "Map Foe" end)[1]
+  check("kill has a spot and your level", mine and mine.m == 1424 and mine.x == 500 and mine.y == 250 and mine.ml == 30)
+  local theirs = B.DSDDB.records[mine.id]
+  check("spot synced", theirs and theirs.m == 1424 and theirs.x == 500 and theirs.ml == 30)
+  check("zone by spot", St.zoneOf(mine) == 1424)
+  check("zone by name", St.zoneOf({ z = "Hillsbrad Foothills" }) == 1424)
+  check("points: a fair kill gives one", (St.info(mine).pts or 0) >= 1, St.info(mine).pts)
+  local sum = St.summary("Ember Brace", "all")
+  check("summary counts", sum.k > 10 and sum.pts > 0, sum.k .. "/" .. sum.pts)
+  local z = St.zones("Ember Brace", "all")[1424]
+  check("zone balance", z and z.k >= 1, z and z.k)
+  check("someone holds Hillsbrad", St.holders("all")[1424] ~= nil)
+  check("week board", St.weekBoard()[1] ~= nil)
+  check("trophies list", #St.cups() >= 5 and #St.forever("Ember Brace") >= 6 and #St.fun("Ember Brace") >= 3)
+  check("classes", St.classes("Ember Brace")[1] ~= nil)
+  -- a fall: no death, streak goes on, the gravity call
+  local stBefore, dBefore = a.Core.run.streak, St.summary("Ember Brace", "all").d
+  A.recap = { { environmentalType = "Falling", overkill = 50 } }
+  local p0 = #A.played
+  A.fire("PLAYER_DEAD")
+  M.advance(4)
+  check("fall: streak goes on", a.Core.run.streak == stBefore and stBefore > 0, stBefore)
+  check("fall: no death counted", St.summary("Ember Brace", "all").d == dBefore)
+  check("fall: gravity fail call", table.concat(A.played, " ", p0 + 1):find("gravity_fail", 1, true) ~= nil)
+  check("fall: counted for the trophy", (A.DSDDB.chars["Ember Brace"].falls or 0) >= 1)
+  -- the streak survives /reload: a new session loads it again
+  local keep = a.Core.run.streak
+  a.Core.run = {}
+  a.Core.loadRun()
+  check("streak over reload", a.Core.run.streak == keep)
+  -- voice line sets
+  local function voicesOf(fn)
+    local q0 = #A.played
+    fn()
+    M.advance(8)
+    local out = {}
+    for i = q0 + 1, #A.played do local v = A.played[i]:match("Sounds\\([%w_]+)%.ogg$") if v and not v:find("^fx_") then out[#out + 1] = v end end
+    return table.concat(out, ",")
+  end
+  local ctx = { streak = 5, multi = 1, milestones = { streak = 5 } }
+  A.DSDDB.settings.voiceSet = "classic"
+  check("classic: old line", voicesOf(function() a.Announce.ownKill({ foe = "X Y", fc = "MAGE", st = 5, mk = 1 }, ctx) end) == "mega_kill")
+  A.DSDDB.settings.voiceSet = "new"
+  check("new: milestone line", voicesOf(function() a.Announce.ownKill({ foe = "X Y", fc = "MAGE", st = 5, mk = 1 }, ctx) end) == "streak_05")
+  check("new: quiet between milestones", voicesOf(function()
+    a.Announce.ownKill({ foe = "X Y", fc = "MAGE", st = 12, mk = 1 }, { streak = 12, multi = 1, milestones = {} }) end) == "")
+  A.DSDDB.settings.voiceSet = "mixed"
+  check("mixed: holy shit past 10", voicesOf(function()
+    a.Announce.ownKill({ foe = "X Y", fc = "MAGE", st = 12, mk = 1 }, { streak = 12, multi = 1, milestones = {} }) end) == "holy_shit")
+  check("lifetime beats streak", voicesOf(function()
+    a.Announce.ownKill({ foe = "X Y", fc = "MAGE", st = 5, mk = 1 }, { streak = 5, multi = 1, milestones = { lifetime = 100, streak = 5 } }) end) == "lifetime_0100")
+  check("nemesis on death", voicesOf(function() a.Announce.death({ foe = "X Y", fc = "MAGE" }, { nemesis = 5 }) end) == "nemesis")
+  -- per call: voice off, own file
+  a.Announce.setPref("mega_kill", "v", false)
+  check("preset turns custom", A.DSDDB.settings.preset == "custom")
+  A.DSDDB.settings.voiceSet = "classic"
+  check("call voice off", voicesOf(function() a.Announce.ownKill({ foe = "X Y", fc = "MAGE", st = 5, mk = 1 }, ctx) end) == "")
+  a.Announce.setPref("mega_kill", "v", true)
+  a.Announce.setPref("mega_kill", "s", "03")
+  local q0 = #A.played
+  a.Announce.ownKill({ foe = "X Y", fc = "MAGE", st = 5, mk = 1 }, ctx)
+  M.advance(8)
+  check("own file plays", table.concat(A.played, " ", q0 + 1):find("Custom\\03.ogg", 1, true) ~= nil)
+  check("own file used by", a.Announce.usedBy("03")[1].id == "mega_kill")
+  a.Announce.setPreset("default")
+  check("preset keeps the file", a.Announce.pref("mega_kill").s == "03" and a.Announce.pref("double_kill").v == true)
+  a.Announce.resetCalls()
+  A.DSDDB.settings.voiceSet = "mixed"
+  check("custom files found", #a.Announce.customFiles == a.Announce.MAX_CUSTOM)
+  -- settings: every page, search, reset, show all
+  a.UI.selectTab("settings")
+  A.DSDDB.settings.showAll = true
+  for _, pg in ipairs(a.Settings.PAGES) do a.Settings.open(pg.key) end
+  check("settings: every page built", a.Settings.ui.contents.own ~= nil and a.Settings.ui.contents.fb ~= nil)
+  a.Settings.ui.search:SetText("bounty")
+  check("settings search finds a row", a.Settings.ui.resultRows[1] and a.Settings.ui.resultRows[1]:IsShown()
+    and a.Settings.ui.resultRows[1].t:GetText() == "Bounty")
+  a.Settings.ui.search:SetText("godlike")
+  check("settings search finds a call", a.Settings.ui.resultRows[1] and a.Settings.ui.resultRows[1].p:GetText():find("Streaks", 1, true) ~= nil)
+  a.Settings.ui.search:SetText("")
+  A.DSDDB.settings.uiScale = 130
+  a.Settings.resetPage("general")
+  check("reset this page", A.DSDDB.settings.uiScale == 100)
+  a.Settings.open("general")
+  -- German
+  A.DSDDB.settings.lang = "de"
+  a.UI.applySettings()
+  for _, tab in ipairs(TABS) do a.UI.selectTab(tab) end
+  check("German texts", a.UI.ui.tabs.board.label:GetText() == a.DE["Leaderboard"] and a.DE["Leaderboard"] ~= nil)
+  A.DSDDB.settings.lang = "en"
+  a.UI.applySettings()
+  -- the map with your real data, every view
+  a.UI.selectTab("map")
+  local mp = a.UI.pages.map
+  for v = 1, 2 do for per = 1, 4 do mp.state.view, mp.state.period = v, per mp:Refresh() end end
+  mp:OpenZone(1424, 4)
+  check("map: zone opens", mp.state.zone == 1424)
+  mp.state.zone = nil
+  a.UI.openFight(mine)
+  check("fights: open a fight", a.UI.activeTab == "fights" and a.UI.pages.fights.sel == mine)
+  a.UI.pages.fights.card.map:Click()
+  check("fights: show on map", a.UI.activeTab == "map" and mp.state.zone == 1424)
+  -- delete everything asks first
+  a.UI.selectTab("settings")
+  a.Settings.confirmDelete()
+  check("delete asks", a.Settings.ui.confirm:IsShown())
+  a.Settings.ui.confirm.no:Click()
+  check("delete cancelled", not a.Settings.ui.confirm:IsShown() and next(A.DSDDB.records) ~= nil)
+end
+
+-- 3.0 data moves into 4.0: settings kept, look from the old skin, no first-start screen
+do
+  local D = M.newClient({ first = "Old", surname = "User" })
+  D.DSDDB = { v = 3, welcomed = true, settings = { skin = "classic", volume = 50 }, records = {
+    ["Old User-1"] = { id = "Old User-1", who = "Old User", kind = "K", t = D.time() - 100, foe = "Some Foe", fc = "MAGE", fl = 30, z = "Duskwood" } },
+    friends = {}, chars = {} }
+  local d = boot(D)
+  check("migrate: look from the old skin", D.DSDDB.settings.look == "blizzard" and D.DSDDB.v == 4)
+  check("migrate: settings kept", D.DSDDB.settings.volume == 50)
+  check("migrate: no first start", D.DSDDB.settings.setupDone == true and not (d.UI.ui.first))
+  check("migrate: old fights count", d.Stats.summary("Old User", "all").k == 1 and d.Stats.zoneOf(D.DSDDB.records["Old User-1"]) ~= nil)
+end
 
 -- the game's Options > AddOns page
 check("options page registered", A.optionsCategory ~= nil and A.optionsPanel ~= nil)

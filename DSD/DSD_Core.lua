@@ -15,7 +15,7 @@ local ADDON, DSD = ...
 local Core = {}
 DSD.Core = Core
 
-DSD.VERSION = "3.0.0"
+DSD.VERSION = "4.0.0"
 DSD.TAGLINE = "Deal Some Death"
 
 ----------------------------------------------------------------------------------------------------
@@ -98,7 +98,20 @@ function Core.firstName(name) return name and name:match("^[^ ]+") or name end
 ----------------------------------------------------------------------------------------------------
 
 Core.DEFAULTS = {
-  skin = "modern",          -- modern | classic (Blizzard) | grudge
+  lang = "en",              -- en | de: every text in DSD (the voices stay English)
+  look = "modern",          -- the window: modern | blizzard | grudge
+  uiScale = 100,            -- window size in percent
+  countBG = false,          -- also count fights in battlegrounds
+  preset = "default",       -- kill calls: default | fbonly | off | custom
+  calls = {},               -- [call id] = { v = voice on, p = popup on, s = "dsd" or a custom file "01" ... }
+  voiceSet = "mixed",       -- classic (the old lines only) | new (the new lines only) | mixed (new lines win)
+  mapView = "me",           -- the map opens with: me | friends
+  mapColor = 1,             -- your colour on your friends' maps (DSD.MAP_COLORS)
+  challenges = true,        -- win-back challenges on the map
+  weekly = true,            -- the weekly group challenge
+  bounty = true,            -- the bounty on the enemy who kills your group most
+  showAll = false,          -- Settings: show a page for every single call
+  skin = "modern",          -- (before 4.0.0) modern | classic (Blizzard) | grudge
   popupStyle = "fire",      -- fire (Grudgekeeper-like) | modern | classic
   popups = true,
   popupScale = 100,
@@ -123,9 +136,9 @@ Core.DEFAULTS = {
 }
 
 function Core.initDB()
-  if type(DSDDB) ~= "table" then DSDDB = {} end
+  if type(DSDDB) ~= "table" then DSDDB = { v = 4 } end
   local db = DSDDB
-  db.v = 1
+  db.v = tonumber(db.v) or 1
   if type(db.settings) ~= "table" then db.settings = {} end
   if db.settings.deathVoice == false and db.settings.deathCalls == nil then db.settings.deathCalls = "off" end
   db.settings.deathVoice = nil
@@ -137,6 +150,19 @@ function Core.initDB()
   db.chars = type(db.chars) == "table" and db.chars or {}        -- [name] = { level, xp, xpMax, class, ... }
   db.seq = type(db.seq) == "table" and db.seq or {}              -- [my character] = last record number used
   db.best = type(db.best) == "table" and db.best or {}           -- [character] = best kill streak
+  db.runs = type(db.runs) == "table" and db.runs or {}           -- [my character] = its live streak (kept over /reload)
+  db.liberated = type(db.liberated) == "table" and db.liberated or {} -- [my character] = { [zone id] = { t, d } }
+  -- 4.0.0: the window's look follows the old skin once; the window size and calls start fresh
+  if db.v < 4 then
+    local old = db.settings.skin
+    if db.settings.look == "modern" and old == "classic" then db.settings.look = "blizzard" end
+    if db.settings.look == "modern" and old == "grudge" then db.settings.look = "grudge" end
+    if db.settings.deathCalls == "mixed" then db.settings.deathCalls = "mixed" end
+    db.v = 4
+  end
+  if type(db.settings.calls) ~= "table" then db.settings.calls = {} end
+  -- someone who used DSD before 4.0.0 does not need the first-start screen
+  if db.welcomed and db.settings.setupDone == nil then db.settings.setupDone = true end
   return db
 end
 
@@ -212,26 +238,25 @@ function Core.isFriend(name) return Core.friend(name) ~= nil end
 local DEMO_LOCK = "Demo mode is on. Switch it off in the settings to change your friends."
 
 function Core.addFriend(name)
-  if DSD.Demo and DSD.Demo.swapped then return false, DEMO_LOCK end
+  if DSD.Demo and DSD.Demo.swapped then return false, DSD.L(DEMO_LOCK) end
   name = Core.short(name)
-  if not name then return false, "Type a character name (First Last)." end
+  if not name then return false, DSD.L("Type a character name (First Last).") end
   name = name:gsub("(%S)(%S*)", function(a, b) return a:upper() .. b:lower() end)
   if name:lower() == Core.me():lower() or name:lower() == Core.firstName(Core.me()):lower() then
-    return false, "That is you."
+    return false, DSD.L("That is you.")
   end
   if Core.isOwn(name) then
-    return false, name .. " is one of your own characters. DSD already shares everything between your characters, "
-      .. "so it shows up on its own."
+    return false, DSD.L("%s is one of your own characters. DSD already shares everything between your characters, so it shows up on its own.", name)
   end
-  if Core.friend(name) then return false, name .. " is already on your list." end
+  if Core.friend(name) then return false, DSD.L("%s is already on your list.", name) end
   DSDDB.friends[name:lower()] = { name = name, added = time() }
   if DSD.Sync then DSD.Sync.hello(name) end
   Core.changed()
-  return true, name .. " added. DSD connects as soon as they are online with DSD."
+  return true, DSD.L("%s added. DSD connects as soon as they are online with DSD.", name)
 end
 
 function Core.removeFriend(name)
-  if DSD.Demo and DSD.Demo.swapped then return false, DEMO_LOCK end
+  if DSD.Demo and DSD.Demo.swapped then return false, DSD.L(DEMO_LOCK) end
   name = Core.short(name)
   if name then DSDDB.friends[name:lower()] = nil end
   return true
@@ -525,8 +550,31 @@ local fight = { start = 0, active = false, ended = 0 }
 function Core.inWorld()
   local inside, kind = call(IsInInstance)
   if Secret(inside) then return false end
+  if inside and kind == "pvp" and DSDDB and Core.S().countBG then return true end   -- "Count battlegrounds"
   if inside then return false end
   return kind ~= "pvp" and kind ~= "arena"
+end
+
+-- where you stand: map id and x, y in thousandths of that map, or nil (indoors, instances, no position).
+-- The same read Grudgekeeper's War Map uses (LibForever MyPosition).
+function Core.position()
+  if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then return nil end
+  local inside = call(IsInInstance)
+  if inside == true and not Secret(inside) then return nil end
+  local m = Num(call(C_Map.GetBestMapForUnit, "player"))
+  if not m then return nil end
+  local pos = call(C_Map.GetPlayerMapPosition, m, "player")
+  if type(pos) ~= "table" and type(pos) ~= "userdata" then return nil end
+  local ok, x, y = pcall(function() return pos:GetXY() end)
+  x, y = ok and Num(x), ok and Num(y)
+  if not x or not y or (x == 0 and y == 0) then return nil end
+  return m, math.floor(x * 1000 + 0.5), math.floor(y * 1000 + 0.5)
+end
+
+function Core.myLevel()
+  if DSD.Demo and DSD.Demo.swapped then return (DSDDB.chars[Core.me()] or {}).level end
+  local l = Num(call(UnitLevel, "player"))
+  return (l and l > 0) and l or nil
 end
 
 function Core.noteUnit(unit)
@@ -609,7 +657,18 @@ end
 -- Streaks and multi-kills (the announcer, DSD_Announce.lua, plays what this decides)
 ----------------------------------------------------------------------------------------------------
 
-Core.run = { kills = 0, streak = 0, multi = 0, lastKillAt = nil }   -- this login session
+Core.run = { kills = 0, streak = 0, multi = 0, lastKillAt = nil }   -- your live streak (kept over /reload: Core.loadRun)
+
+-- the live streak is saved per character, so /reload and logging out do not end it (only a death does)
+function Core.loadRun()
+  local me = Core.me()
+  local r = DSDDB.runs[me]
+  if type(r) ~= "table" then r = {} DSDDB.runs[me] = r end
+  r.kills, r.streak, r.multi, r.lastKillAt = 0, tonumber(r.streak) or 0, 0, nil
+  r.zoneRun = type(r.zoneRun) == "table" and r.zoneRun or {}
+  Core.run = r
+  return r
+end
 
 -- what the announcer should call out for the kill just made: a list of slots, multi-kill first
 function Core.callouts(run)
@@ -623,11 +682,7 @@ function Core.callouts(run)
   end
   if run.streak >= 3 then
     local STREAK = DSD.STREAK_ORDER
-    if run.streak <= 10 then
-      out[#out + 1] = STREAK[run.streak - 2]
-    else
-      out[#out + 1] = STREAK[math.random(1, #STREAK)]     -- past 10: a random one of the streak calls
-    end
+    out[#out + 1] = STREAK[math.min(run.streak, 10) - 2]   -- past 10: Beyond Godlike again (4.0.0)
   end
   if #out == 0 then out[1] = "kill" end
   return out
@@ -648,6 +703,13 @@ local function registerKill()
   local me = Core.me()
   if run.streak > (DSDDB.best[me] or 0) then DSDDB.best[me] = run.streak end
   return run
+end
+
+-- the whole streak ends (any death but a fall): also every zone's run of kills
+local function endStreak()
+  local run = Core.run
+  run.ended = run.streak
+  run.streak, run.multi, run.lastKillAt = 0, 0, nil
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -695,15 +757,15 @@ end
 -- a kill, death or assist you add by hand (tracking missed it). Marked manual everywhere and shared like any
 -- record; no announcer, and it does not touch your live streak.
 function Core.addManual(kind, foeName, foeClass, foeLevel)
-  if DSD.Demo and DSD.Demo.swapped then return nil, "Demo mode is on. Switch it off first." end
-  if not ({ K = 1, D = 1, A = 1 })[kind] then return nil, "Pick kill, death or assist." end
+  if DSD.Demo and DSD.Demo.swapped then return nil, DSD.L("Demo mode is on. Switch it off first.") end
+  if not ({ K = 1, D = 1, A = 1 })[kind] then return nil, DSD.L("Pick kill, death or assist.") end
   foeName = Core.short(foeName)
-  if not foeName then return nil, "Type the enemy player's name (First Last)." end
+  if not foeName then return nil, DSD.L("Type the enemy player's name (First Last).") end
   foeName = foeName:gsub("(%S)(%S*)", function(a, b) return a:upper() .. b:lower() end)
   local me, n = nextId()
   local z, sub = zone()
   local rec = { id = me .. "-" .. n, who = me, kind = kind, t = time(), z = z, sub = sub, man = true,
-    foe = foeName, fc = foeClass, fl = foeLevel, allies = {}, enemies = { foeName }, info = {} }
+    foe = foeName, fc = foeClass, fl = foeLevel, allies = {}, enemies = { foeName }, info = {}, ml = Core.myLevel() }
   if foeClass or foeLevel then rec.info[foeName] = { c = foeClass, l = foeLevel } end
   Core.store(rec)
   Core.changed()
@@ -713,11 +775,11 @@ end
 
 -- take back one of your own records: a removal entry (kind X) that everyone gets, and the record stops counting
 function Core.removeManual(id)
-  if DSD.Demo and DSD.Demo.swapped then return nil, "Demo mode is on. Switch it off first." end
+  if DSD.Demo and DSD.Demo.swapped then return nil, DSD.L("Demo mode is on. Switch it off first.") end
   local target = DSDDB.records[id]
   local me = Core.me()
-  if not target or target.who ~= me or target.kind == "X" then return nil, "You can only remove your own records." end
-  if target.removed then return nil, "Already removed." end
+  if not target or target.who ~= me or target.kind == "X" then return nil, DSD.L("You can only remove your own records.") end
+  if target.removed then return nil, DSD.L("Already removed.") end
   local _, n = nextId()
   local rec = { id = me .. "-" .. n, who = me, kind = "X", t = time(), ref = id, refKind = target.kind,
     foe = target.foe, fc = target.fc, allies = {}, enemies = {} }
@@ -736,7 +798,20 @@ function Core.newRecord(kind, foe, extra)
     id = me .. "-" .. n, who = me, kind = kind, t = time(), z = z, sub = sub,
     foe = foe and foe.name, fc = foe and foe.class, fl = foe and foe.level, fr = foe and foe.race,
     allies = allies, enemies = enemies, info = info,   -- info[name] = { c = class file, l = level }
+    ml = Core.myLevel(),                               -- your level then (grey kills, David vs Goliath)
   }
+  -- where it was (map id, x and y in thousandths): a death keeps the spot you fell on
+  local m, x, y
+  if kind == "D" and Core.deathSpot and GetTime() - Core.deathSpot.at < 20 then
+    m, x, y = Core.deathSpot.m, Core.deathSpot.x, Core.deathSpot.y
+  else
+    m, x, y = Core.position()
+  end
+  rec.m, rec.x, rec.y = m, x, y
+  -- a team kill: a DSD friend in your group fought beside you
+  local inGroup = {}
+  for _, u in ipairs(groupUnits()) do local nm = Core.unitName(u) if nm then inGroup[nm] = true end end
+  for _, a in ipairs(allies) do if inGroup[a] and Core.isFriend(a) then rec.tm = a break end end
   -- a rumble: more than you and them - an ally fighting beside you, or more than one enemy around
   rec.rumble = (#allies > 0 or #enemies > 1) or nil
   for k, v in pairs(extra or {}) do rec[k] = v end
@@ -763,12 +838,15 @@ local function onPartyKill(attacker, target)
     if not v then return end
     local today = Core.today()
     local firstOfDay = Core.firstBlood(today) == nil
+    local Stats = DSD.Stats
+    local zoneNow = Stats.zoneOfMap((Core.position())) or Stats.zoneOf({ z = (zone()) })
+    local before = zoneNow and Stats.holders("all")[zoneNow]
     local run = registerKill()
     run.firstBlood = firstOfDay
     local rec = Core.newRecord("K", v, { st = run.streak, mk = run.multi })
     if firstOfDay then DSDDB.fbSeen = DSDDB.fbSeen or {} DSDDB.fbSeen[today] = rec.id end
     finish(rec)
-    if DSD.Announce then DSD.Announce.ownKill(rec, Core.callouts(run)) end
+    if DSD.Announce then DSD.Announce.ownKill(rec, Core.killContext(rec, run, before)) end
     return
   end
   -- a groupmate's blow on an enemy you were fighting: your assist
@@ -823,8 +901,49 @@ local function fromRecap()
   return name
 end
 
+-- a death by falling: the death recap names no enemy, only the environment ("Falling")
+local function fellToDeath()
+  if not (C_DeathRecap and C_DeathRecap.GetRecapEvents) then return false end
+  local events = call(C_DeathRecap.GetRecapEvents, recapId)
+  if type(events) ~= "table" or Secret(events) or #events == 0 then return false end
+  local blow = events[1]
+  for _, e in ipairs(events) do
+    if type(e) == "table" and Num(e.overkill) and Num(e.overkill) > 0 then blow = e break end
+  end
+  local env = type(blow) == "table" and Str(blow.environmentalType)
+  return env ~= nil and env:lower() == "falling"
+end
+Core._fellToDeath = fellToDeath
+
+-- what the announcer needs for your kill: milestones, levels, zones won back or taken over
+function Core.killContext(rec, run, before)
+  local Stats = DSD.Stats
+  local info = Stats.info(rec)
+  local ctx = { firstBlood = run.firstBlood, multi = run.multi or 1, streak = run.streak or 1,
+    lifetime = info.lifetime, today = Stats.todayKills(rec.who), foeLevel = rec.fl, myLevel = rec.ml,
+    liberated = info.liberated, goliath = info.goliath }
+  ctx.milestones = Stats.milestones(ctx.lifetime, ctx.streak, ctx.today)
+  local zid = Stats.zoneOf(rec)
+  if zid and #Core.friendList() > 0 then
+    local after = Stats.holders("all")[zid]
+    if after and after.who == rec.who and before and before.who ~= rec.who then ctx.captured = zid end
+  end
+  return ctx
+end
+
 local function resolveDeath()
   deathPending = false
+  if fellToDeath() then
+    -- a fall counts nowhere: no death in K/D, the streak goes on. Only the Gravity fail call (and a count for the
+    -- Flight Student trophy)
+    local c = DSDDB.chars[Core.me()]
+    if c then c.falls = (c.falls or 0) + 1 end
+    if DSD.Sync then DSD.Sync.statsChanged() end
+    if DSD.Announce and DSD.Announce.fall then DSD.Announce.fall() end
+    return
+  end
+  endStreak()                                    -- any other death ends the streak (as in DotA), PvP or not
+  if not Core.S().trackDeaths or not Core.inWorld() then return end
   local name = fromRecap()
   local s = name and seen[name]
   if not (s and s.enemy and GetTime() - s.t < 120) then
@@ -833,16 +952,18 @@ local function resolveDeath()
   end
   local rec = Core.newRecord("D", { name = name, class = s.class, level = s.level, race = s.race })
   finish(rec)
-  if DSD.Announce then DSD.Announce.death(rec) end
+  if DSD.Announce then
+    local info = DSD.Stats.info(rec)
+    DSD.Announce.death(rec, { nemesis = info.nemesis, lowfail = info.lowfail, ended = Core.run.ended or 0 })
+  end
 end
 
 local function onPlayerDead()
   local feign = call(UnitIsFeignDeath, "player")
   if feign == true and not Secret(feign) then return end
-  -- any death ends the streak (as in DotA), PvP or not
-  Core.run.ended = Core.run.streak
-  Core.run.streak, Core.run.multi, Core.run.lastKillAt = 0, 0, nil
-  if not Core.S().trackDeaths or not Core.inWorld() or deathPending then return end
+  local m, x, y = Core.position()
+  Core.deathSpot = m and { m = m, x = x, y = y, at = GetTime() } or nil
+  if deathPending then return end
   deathPending = true
   C_Timer.After(1.5, resolveDeath)
 end
@@ -898,6 +1019,7 @@ ev:SetScript("OnEvent", function(_, event, ...)
 end)
 
 function Core.start()
+  Core.loadRun()
   for event in pairs(handlers) do pcall(ev.RegisterEvent, ev, event) end
   -- keep engaged-enemy marks fresh while you keep a target in a fight
   C_Timer.NewTicker(2, function()

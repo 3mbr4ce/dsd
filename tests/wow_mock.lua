@@ -52,6 +52,17 @@ function Obj:IsShown() return self.shown == true end
 function Obj:SetScript(n, f) rawset(self, "scripts", rawget(self, "scripts") or {}) rawget(self, "scripts")[n] = f end
 function Obj:GetScript(n) return rawget(self, "scripts") and rawget(self, "scripts")[n] end
 function Obj:CreateTexture() return setmetatable({ kind = "Texture", parent = self }, Obj) end
+function Obj:CreateMaskTexture() return setmetatable({ kind = "MaskTexture", parent = self }, Obj) end
+function Obj:SetWidth(w) self.w = w end
+function Obj:SetHeight(h) self.h = h end
+function Obj:GetHeight() return self.h or 20 end
+function Obj:GetStringWidth() return #(tostring(self.text or "")) * 6 end
+function Obj:GetVerticalScroll() return self.vscroll or 0 end
+function Obj:SetVerticalScroll(v) self.vscroll = v end
+function Obj:SetShown(v) if v then self:Show() else self:Hide() end end
+function Obj:GetParent() return self.parent end
+function Obj:SetParent(p) self.parent = p end
+function Obj:IsMouseOver() return false end
 function Obj:CreateFontString() return setmetatable({ kind = "FontString", text = "", parent = self }, Obj) end
 function Obj:SetFont() return true end
 function Obj:SetSize(w, h) self.w, self.h = w, h end
@@ -60,7 +71,14 @@ function Obj:GetCenter() return 200, 600 end
 function Obj:GetScale() return self.scale or 1 end
 function Obj:SetScale(s) assert(type(s) == "number" and s > 0, "bad scale") self.scale = s end
 function Obj:GetEffectiveScale() return 1 end
-function Obj:SetText(t) assert(t == nil or type(t) == "string" or type(t) == "number", "SetText non-string: " .. type(t)) self.text = t end
+function Obj:SetText(t)
+  assert(t == nil or type(t) == "string" or type(t) == "number", "SetText non-string: " .. type(t))
+  local was = self.text
+  self.text = t
+  local s = rawget(self, "scripts")
+  if self.kind == "EditBox" and was ~= t and s and s.OnTextChanged then s.OnTextChanged(self, false) end
+end
+function Obj:HasFocus() return false end
 function Obj:GetText() return self.text end
 function Obj:GetFrameLevel() return 1 end
 function Obj:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
@@ -189,7 +207,7 @@ end
 function M.load(env, dir)
   local ns = {}
   for line in io.lines(dir .. "/DSD.toc") do
-    if line:match("%.lua$") then
+    if line:match("^[^#].*%.lua$") then
       local chunk = assert(loadfile(dir .. "/" .. line:gsub("\\", "/")))
       setfenv(chunk, env)
       chunk("DSD", ns)

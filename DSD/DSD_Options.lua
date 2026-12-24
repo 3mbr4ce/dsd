@@ -2,6 +2,7 @@
 -- DSD's own settings live in its window (/dsd > Settings); this page only points there.
 local ADDON, DSD = ...
 local UI = DSD.UI
+local L = function(...) return DSD.L(...) end
 
 local Options = {}
 DSD.Options = Options
@@ -52,42 +53,41 @@ local function build(panel)
   title:SetText("DSD — " .. DSD.TAGLINE)
   local version = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
   version:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
-  version:SetText("Version " .. DSD.VERSION .. "  ·  by 3mbr4ce  ·  /dsd")
+  version:SetText(L("Version %s", DSD.VERSION) .. "  ·  by 3mbr4ce  ·  /dsd")
   local note = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
   note:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -14)
   note:SetWidth(560)
   note:SetJustifyH("LEFT")
-  note:SetText("World PvP tracker: your kills, deaths and assists, rumbles, a kill-streak announcer and your "
-    .. "friends' kills. All settings are in DSD's own window.")
+  note:SetText(L("World PvP tracker: your kills, deaths and assists, a kill-streak announcer, a map of your zones and your friends' kills. All settings are in DSD's own window."))
 
   local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
   open:SetSize(200, 26)
   open:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 0, -14)
-  open:SetText("Open DSD settings")
+  open:SetText(L("Open DSD settings"))
   open:SetScript("OnClick", function()
     closeGameOptions()
     UI.show(true)
-    UI.selectTab("settings")
+    if DSD.Settings then DSD.Settings.open("general") end
   end)
   local dash = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
   dash:SetSize(170, 26)
   dash:SetPoint("LEFT", open, "RIGHT", 8, 0)
-  dash:SetText("Open dashboard")
+  dash:SetText(L("Open DSD"))
   dash:SetScript("OnClick", function()
     closeGameOptions()
     UI.show(true)
-    UI.selectTab("dashboard")
+    UI.selectTab("home")
   end)
 
   local aboutHead = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
   aboutHead:SetPoint("TOPLEFT", open, "BOTTOMLEFT", 0, -24)
-  aboutHead:SetText("About")
+  aboutHead:SetText(L("About"))
   local about = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
   about:SetPoint("TOPLEFT", aboutHead, "BOTTOMLEFT", 0, -8)
   about:SetWidth(580)
   about:SetJustifyH("LEFT")
   if about.SetSpacing then about:SetSpacing(2) end
-  about:SetText(Options.ABOUT_TEXT)
+  about:SetText(L(Options.ABOUT_TEXT))
 
   local prev = about
   for i, link in ipairs(Options.LINKS) do
@@ -102,12 +102,12 @@ local function build(panel)
   end
   local hint = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
   hint:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -10)
-  hint:SetText("Click a link and press Ctrl+C to copy it.")
+  hint:SetText(L("Click a link and press Ctrl+C to copy it."))
   local credit = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
   credit:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -10)
   credit:SetWidth(580)
   credit:SetJustifyH("LEFT")
-  credit:SetText("Popup effects and effect sounds: Grudgekeeper by vebjorn (MIT licence).")
+  credit:SetText(L("Credits: the popup effects, effect sounds, the hex map and its zone art come from Grudgekeeper by vebjorn (MIT licence, see LICENSE-Grudgekeeper.txt). Thank you!") .. "\nhttps://www.curseforge.com/wow/addons/grudgekeeper")
 end
 
 function Options.register()
