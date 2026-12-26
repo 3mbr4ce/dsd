@@ -652,6 +652,13 @@ do
   e.UI.selectTab("board")
   e.UI.pages.board.seg.buttons[2]:Click()
   check("all time board", e.UI.pages.board.allTime:IsShown() and e.UI.pages.board.allTime.rows[1].data.cells.pts[1] == S.ptsText(total), e.UI.pages.board.allTime.rows[1].data.cells.pts[1])
+  local at = e.UI.pages.board.allTime
+  local okCols, x = true, 0
+  for _, c in ipairs(at.cols) do
+    if c._x ~= x or c._w < c._need then okCols = false end
+    x = x + c._w
+  end
+  check("table: columns line up and fit their titles", okCols)
   for i = 1, 4 do e.UI.pages.board.seg.buttons[i]:Click() end
   e.UI.openFight(recs[o2])
   a.UI.selectTab("home")

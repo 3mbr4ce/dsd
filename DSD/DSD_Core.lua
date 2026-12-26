@@ -15,7 +15,7 @@ local ADDON, DSD = ...
 local Core = {}
 DSD.Core = Core
 
-DSD.VERSION = "4.0.1"
+DSD.VERSION = "4.0.2"
 DSD.TAGLINE = "Deal Some Death"
 
 ----------------------------------------------------------------------------------------------------

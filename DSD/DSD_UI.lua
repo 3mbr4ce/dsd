@@ -76,7 +76,7 @@ local function tabButton(parent, text, onClick)
   b.line:SetPoint("BOTTOMLEFT") b.line:SetPoint("BOTTOMRIGHT")
   b.label = T.text(b, 13.5, "dim", "CENTER")
   b.label:SetPoint("CENTER", 0, 0)
-  b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+  b.hl = T.hover(b)
   b.hl:SetAllPoints()
   b.on = false
   function b:SetOn(on)
@@ -90,7 +90,7 @@ local function tabButton(parent, text, onClick)
     self:SetWidth(math.floor((self.label:GetStringWidth() or 40) + 26 + (self.icon and 20 or 0)))
   end
   b:SetScript("OnClick", function() onClick() end)
-  T.paint(function() b.hl:SetColorTexture(T.rgb("hov")) b:SetOn(b.on) end)
+  T.paint(function() b:SetOn(b.on) end)
   b:SetLabel(text)
   return b
 end
@@ -467,9 +467,9 @@ local function fightRow(parent, w)
   r.line = r:CreateTexture(nil, "BORDER")
   r.line:SetHeight(1) r.line:SetPoint("BOTTOMLEFT") r.line:SetPoint("BOTTOMRIGHT")
   r.line:SetColorTexture(1, 1, 1, 0.045)
-  r.hl = r:CreateTexture(nil, "HIGHLIGHT")
+  r.hl = T.hover(r)
   r.hl:SetAllPoints()
-  T.paint(function() r.hl:SetColorTexture(T.rgb("hov")) end)
+  
   function r:SetFight(rec, selected)
     self.rec = rec
     local kind = rec.kind == "K" and "kill" or rec.kind == "A" and "assist" or "death"
@@ -1339,7 +1339,7 @@ function UI.presetCard(parent, w, h)
   b.t = T.text(b, 13.5, "ink") b.t:SetPoint("TOPLEFT", 10, -9)
   b.d = T.wrap(T.text(b, 12, "dim"), w - 20) b.d:SetPoint("TOPLEFT", b.t, "BOTTOMLEFT", 0, -4)
   b.d:SetJustifyV("TOP")
-  b.hl = b:CreateTexture(nil, "HIGHLIGHT") b.hl:SetAllPoints()
+  b.hl = T.hover(b) b.hl:SetAllPoints()
   b.on = false
   function b:SetCard(title, desc, on)
     self.t:SetText(title) self.d:SetText(desc)

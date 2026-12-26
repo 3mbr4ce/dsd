@@ -7,7 +7,7 @@ deaths and assists out in the world, calls out your multi-kills, kill streaks an
 announcer and big kill popups, paints your fights on a hex map of the world, and turns it all into points,
 trophies and a weekly ranking with your friends. No guild needed. Type **`/dsd`**.
 
-**Version 4.0.1.** English and German (Deutsch). Please report what you see in game.
+**Version 4.0.2.** English and German (Deutsch). Please report what you see in game.
 
 <p align="center">
   <img src="docs/img/dsd4-home.png" alt="Home" width="49%">
@@ -193,7 +193,7 @@ The classic lines:
 | `death_f_12` | Well. That was embarrassing. |
 
 ## Installation
-1. Download **DSD-4.0.1.zip** from [Releases](https://github.com/3mbr4ce/dsd/releases) and put the **`DSD`** folder into `<WoW Forever>/_forever_/Interface/AddOns/`
+1. Download **DSD-4.0.2.zip** from [Releases](https://github.com/3mbr4ce/dsd/releases) and put the **`DSD`** folder into `<WoW Forever>/_forever_/Interface/AddOns/`
    (the folder must contain `DSD.toc` directly). Your fights, friends and settings from earlier versions stay.
 2. Start the game, then type `/dsd`.
 

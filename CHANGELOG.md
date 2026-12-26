@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.0.2 (2026-12-26)
+### Fixes
+* Tables: the numbers now sit right under their column titles. Before, the values drifted further right with every column (Leaderboard, Home, Friends, Classes).
+* Hovering a row or a button no longer hides its text. The hover is now a faint light behind the text, in every look.
+* Column titles are always shown in full ("Assists", "Best streak", also in German). A column is never narrower than its title; the name column gives up the space.
+
+### Tables
+* Easier to read: a header bar, a faint line between columns and every second row slightly lighter.
+
 ## 4.0.1 (2026-12-26)
 ### Points
 * New points by the enemy's level colour: red 3, orange 2, yellow 1, green 0.5, grey 0.25.

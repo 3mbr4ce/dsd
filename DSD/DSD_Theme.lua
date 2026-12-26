@@ -66,6 +66,20 @@ local function solid(t, key)
 end
 T.solid = solid
 
+-- a hover light: a faint white wash under the text (never over it), shown while the mouse is on the frame.
+-- (A texture in the HIGHLIGHT layer would draw on top of the frame's own text and hide it.)
+function T.hover(frame, alpha)
+  local t = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+  t:SetAllPoints()
+  t:SetColorTexture(1, 1, 1, alpha or 0.08)
+  t:Hide()
+  if frame.HookScript then
+    frame:HookScript("OnEnter", function() t:Show() end)
+    frame:HookScript("OnLeave", function() t:Hide() end)
+  end
+  return t
+end
+
 function T.tex(parent, key, layer, sub)
   local t = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 0)
   if key then T.paint(function() solid(t, key) end) end
@@ -166,7 +180,7 @@ function T.button(parent, text, w, h, kind)
   b.kind = kind
   b.bg = b:CreateTexture(nil, "BACKGROUND")
   b.bg:SetAllPoints()
-  b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+  b.hl = T.hover(b)
   b.hl:SetAllPoints()
   b.hl:SetColorTexture(1, 1, 1, kind == "quiet" and 0 or 0.08)
   if kind ~= "quiet" and kind ~= "flat" then T.border(b, kind == "go" and "go" or "btnE") end
@@ -188,8 +202,8 @@ function T.button(parent, text, w, h, kind)
   end
   b:SetLabel(text or "", not w)
   b:SetScript("OnClick", function(self, button) if self.onClick then self.onClick(self, button) end end)
-  b:SetScript("OnEnter", function(self) if self.kind == "quiet" then T.setColor(self.label, "red") solid(self.under, "red") end end)
-  b:SetScript("OnLeave", function(self) if self.kind == "quiet" then T.setColor(self.label, "dim") solid(self.under, "dim") end end)
+  b:HookScript("OnEnter", function(self) if self.kind == "quiet" then T.setColor(self.label, "red") solid(self.under, "red") end end)
+  b:HookScript("OnLeave", function(self) if self.kind == "quiet" then T.setColor(self.label, "dim") solid(self.under, "dim") end end)
   function b:SetEnabledLook(on)
     if on then self:Enable() self:SetAlpha(1) else self:Disable() self:SetAlpha(0.4) end
   end
@@ -207,7 +221,7 @@ function T.closeButton(parent, size)
   b.x = T.text(b, 15, "white", "CENTER")
   b.x:SetPoint("CENTER", 0, 1)
   b.x:SetText("x")
-  b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+  b.hl = T.hover(b)
   b.hl:SetAllPoints()
   b.hl:SetColorTexture(1, 1, 1, 0.15)
   b:SetScript("OnClick", function(self) if self.onClick then self.onClick(self) end end)
@@ -229,7 +243,7 @@ function T.seg(parent, labels, onPick, h)
     b:SetHeight(h - 2)
     b.bg = b:CreateTexture(nil, "BACKGROUND")
     b.bg:SetAllPoints()
-    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl = T.hover(b)
     b.hl:SetAllPoints()
     b.hl:SetColorTexture(1, 1, 1, 0.06)
     b.label = T.text(b, 12, "dim", "CENTER")
@@ -382,7 +396,7 @@ function T.dropdown(parent, w, options, onPick)
   d.arrow = T.text(d, 10, "gold", "CENTER")
   d.arrow:SetPoint("RIGHT", -6, 0)
   d.arrow:SetText("v")
-  d.hl = d:CreateTexture(nil, "HIGHLIGHT")
+  d.hl = T.hover(d)
   d.hl:SetAllPoints()
   d.hl:SetColorTexture(1, 1, 1, 0.06)
   d.options, d.value = options or {}, 1
@@ -420,7 +434,7 @@ function T.dropdown(parent, w, options, onPick)
         it:SetHeight(22)
         it.label = T.text(it, 12, "ink")
         it.label:SetPoint("LEFT", 8, 0)
-        it.hl = it:CreateTexture(nil, "HIGHLIGHT")
+        it.hl = T.hover(it)
         it.hl:SetAllPoints()
         it.hl:SetColorTexture(1, 1, 1, 0.08)
         m.items[i] = it
@@ -646,6 +660,10 @@ function T.table(parent, cols, rowH, opts)
   tb.headLine:SetHeight(1)
   tb.headLine:SetPoint("BOTTOMLEFT") tb.headLine:SetPoint("BOTTOMRIGHT")
   tb.headLine:SetShown(not opts.noHead)
+  tb.headBg = T.tex(tb.head, "head", "BACKGROUND")
+  tb.headBg:SetAllPoints()
+  tb.headBg:SetShown(not opts.noHead)
+  tb.seps = {}
   tb.heads = {}
   local function colX(i)
     local x = 0
@@ -658,7 +676,8 @@ function T.table(parent, cols, rowH, opts)
     h:SetSize(c.width or 80, 22)
     h:SetPoint("TOPLEFT", tb.head, "TOPLEFT", colX(i), 0)
     h.label = T.text(h, 12, "dim", c.justify or "LEFT")
-    h.label:SetPoint("LEFT", 8, 0) h.label:SetPoint("RIGHT", -8, 0)
+    h.label:SetPoint("LEFT", 6, 0) h.label:SetPoint("RIGHT", -6, 0)
+    if c.sort then h.hl = T.hover(h, 0.06) end
     h:SetShown(not opts.noHead)
     if c.tip then T.tip(h, c.tip[1], c.tip[2]) end
     if c.sort then
@@ -685,19 +704,14 @@ function T.table(parent, cols, rowH, opts)
     r.line:SetHeight(1)
     r.line:SetPoint("BOTTOMLEFT") r.line:SetPoint("BOTTOMRIGHT")
     r.line:SetColorTexture(1, 1, 1, 0.045)
-    r.hl = r:CreateTexture(nil, "HIGHLIGHT")
-    r.hl:SetAllPoints()
+    r.hl = T.hover(r)
     r.cells = {}
     for i, c in ipairs(cols) do
-      local x, w = colX(i), c.width or 80
       local cell
       if c.kind == "who" then
         cell = T.who(r, 18)
-        cell:SetPoint("LEFT", r, "LEFT", x + 8, 0)
       elseif c.kind == "xp" then
         cell = CreateFrame("Frame", nil, r)
-        cell:SetSize(w, tb.rowH)
-        cell:SetPoint("LEFT", r, "LEFT", x, 0)
         cell.text = T.text(cell, 12.5, "ink", "CENTER")
         cell.text:SetPoint("CENTER", 0, 3)
         cell.bar = T.bar(cell, 3, "xp")
@@ -706,17 +720,12 @@ function T.table(parent, cols, rowH, opts)
       elseif c.kind == "swatch" then
         cell = r:CreateTexture(nil, "ARTWORK")
         cell:SetSize(20, 10)
-        cell:SetPoint("LEFT", r, "LEFT", x + 8, 0)
       elseif c.kind == "button" then
         cell = T.button(r, "", nil, 22, "btn")
-        cell:SetPoint("RIGHT", r, "LEFT", x + w - 6, 0)
       elseif c.kind == "mark" then
         cell = T.mark(r, 12)
-        cell:SetPoint("LEFT", r, "LEFT", x + 8, 0)
       elseif c.kind == "bar" then
         cell = CreateFrame("Frame", nil, r)
-        cell:SetSize(w - 16, tb.rowH)
-        cell:SetPoint("LEFT", r, "LEFT", x + 8, 0)
         cell.text = T.text(cell, 12, "ink", "RIGHT")
         cell.text:SetPoint("LEFT", 0, 0) cell.text:SetWidth(24)
         cell.bar = T.bar(cell, 10, "up")
@@ -725,15 +734,78 @@ function T.table(parent, cols, rowH, opts)
         cell.bar.bg:SetColorTexture(0, 0, 0, 0)
       else
         cell = T.text(r, c.size or 12.5, c.color or "ink", c.justify or "LEFT")
-        cell:SetPoint("LEFT", r, "LEFT", x + 8, 0)
-        cell:SetWidth(w - 16)
       end
       r.cells[i] = cell
     end
     r:SetScript("OnClick", function(self, b) if self.data and self.data.onClick then self.data.onClick(self.data, b) end end)
-    T.paint(function() r.hl:SetColorTexture(T.rgb("hov")) end)
+    tb:PlaceRow(r)
     return r
   end
+  -- a cell in its column (x, w from tb:Layout)
+  local function placeCell(r, cell, c)
+    local x, w = c._x or 0, c._w or c.width or 80
+    local j = c.justify or "LEFT"
+    cell:ClearAllPoints()
+    if c.kind == "xp" then
+      cell:SetSize(w, tb.rowH) cell:SetPoint("LEFT", r, "LEFT", x, 0)
+    elseif c.kind == "button" then
+      cell:SetPoint("RIGHT", r, "LEFT", x + w - 6, 0)
+    elseif c.kind == "bar" then
+      cell:SetSize(math.max(20, w - 16), tb.rowH) cell:SetPoint("LEFT", r, "LEFT", x + 8, 0)
+    elseif c.kind == "who" or c.kind == "mark" or c.kind == "swatch" then
+      if j == "CENTER" then cell:SetPoint("CENTER", r, "LEFT", x + w / 2, 0)
+      else cell:SetPoint("LEFT", r, "LEFT", x + 8, 0) end
+    else
+      cell:SetPoint("LEFT", r, "LEFT", x + 6, 0)
+      cell:SetWidth(math.max(10, w - 12))
+    end
+  end
+  function tb:PlaceRow(r)
+    for i, c in ipairs(self.cols) do if r.cells[i] then placeCell(r, r.cells[i], c) end end
+  end
+  -- the columns' places: every column at least as wide as its title; the name column takes what is left
+  function tb:Layout()
+    local total, flex = 0, nil
+    for i, c in ipairs(self.cols) do
+      local need = math.ceil((self.heads[i].label:GetStringWidth() or 0) + 14)
+      c._need = need
+      c._w = math.max(c.width or 80, need)
+      total = total + c._w
+      if not flex and (c.flex or c.kind == "who") then flex = c end
+    end
+    local W = self:GetWidth() or 0
+    if flex and W > 0 and math.abs(W - total) > 0.5 then
+      local minW = math.max(flex._need, 120)
+      local nw = math.max(minW, flex._w + (W - total))
+      total = total + (nw - flex._w)
+      flex._w = nw
+    end
+    local x = 0
+    for i, c in ipairs(self.cols) do
+      c._x = x
+      local h = self.heads[i]
+      h:ClearAllPoints()
+      h:SetSize(c._w, 22)
+      h:SetPoint("TOPLEFT", self.head, "TOPLEFT", x, 0)
+      x = x + c._w
+      -- a faint line between columns, from the header down through the rows
+      if i < #self.cols then
+        local sp = self.seps[i]
+        if not sp then
+          sp = self:CreateTexture(nil, "BORDER")
+          sp:SetWidth(1)
+          sp:SetColorTexture(1, 1, 1, 0.07)
+          self.seps[i] = sp
+        end
+        sp:ClearAllPoints()
+        sp:SetPoint("TOPLEFT", self, "TOPLEFT", x, -3)
+        sp:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", x, 0)
+        sp:SetShown(not opts.noSeps)
+      end
+    end
+    for _, r in ipairs(self.rows) do self:PlaceRow(r) end
+  end
+  tb:SetScript("OnSizeChanged", function(self) self:Layout() end)
   function tb:SetData(data)
     self.data = data or {}
     local list = {}
@@ -755,6 +827,7 @@ function T.table(parent, cols, rowH, opts)
       end)
     end
     self:SetTitles()
+    self:Layout()
     local y = -(self.head:GetHeight() or 22)
     for n, d in ipairs(list) do
       local r = self.rows[n] or newRow(n)
@@ -764,7 +837,9 @@ function T.table(parent, cols, rowH, opts)
       r:SetPoint("TOPLEFT", self, "TOPLEFT", 0, y)
       r:SetPoint("TOPRIGHT", self, "TOPRIGHT", 0, y)
       y = y - self.rowH
-      if d.selected then T.solid(r.bg, "sel") else r.bg:SetColorTexture(0, 0, 0, 0) end
+      if d.selected then T.solid(r.bg, "sel")
+      elseif n % 2 == 0 then r.bg:SetColorTexture(1, 1, 1, 0.035)
+      else r.bg:SetColorTexture(0, 0, 0, 0) end
       r:EnableMouse(d.onClick ~= nil or opts.hover)
       for i, c in ipairs(self.cols) do
         local cell, v = r.cells[i], d.cells[c.key]
@@ -836,6 +911,6 @@ function T.settingRow(parent, w, title, desc, control, h)
   r:EnableMouse(true)
   r:SetScript("OnEnter", function(self) self.hl:Show() end)
   r:SetScript("OnLeave", function(self) self.hl:Hide() end)
-  T.paint(function() r.hl:SetColorTexture(T.rgb("hov")) end)
+  
   return r
 end
