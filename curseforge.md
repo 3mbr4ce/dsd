@@ -14,7 +14,7 @@
 ## Features
 
 * **Quick start**: three choices (language, how much DSD should say, a first friend) and you are ready. Until your first fight, Home shows what to do next.
-* **Home**: kills, deaths, assists and your streak for today, this week, this month or all time, your friends with level, K/D and status, your latest fights and the highlights.
+* **Home**: kills, deaths, assists and your streak for today, this week, this month or all time, your friends with level, K/D, their streak right now and status, your latest fights and the highlights.
 * **Profile**: level and XP, all-time numbers and points, your next goal, your rivals and your best zone. Click a friend to see their profile.
 * **Map**: every open-world zone on a honeycomb. **Me** shows where you win (gold), where it is even (brown) and where you lose (red), with your K/D in every zone. **Friends** shows who holds each zone: the most kills and assists, in that friend's own colour. Today, Week, Month or All time.
 ![Map](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd4-map.png)
@@ -26,10 +26,10 @@
 * **Fights**: every fight by day, with filters and a search. Click one for the enemy, the players around, what was special about it and **Show on map**.
 ![Fights](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd4-fights.png)
 
-* **Leaderboard**: points this week (new round every Monday), the best of the week, a weekly group challenge and a bounty on the enemy who kills your group most. **Trophies**: cups, forever goals and a few just for fun, like "Trampled by a Gnome". **Classes**: how you do against every enemy class.
+* **Leaderboard**: points this week (new round every Monday), an **All time** ranking, the best of the week, a weekly group challenge and a bounty on the enemy who kills your group most. **Trophies**: cups, forever goals and a few just for fun, like "Trampled by a Gnome". **Classes**: how you do against every enemy class.
 ![Leaderboard](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd4-leaderboard.png)
 
-* **Points**: 1 per kill, extra for streaks and revenge. Kills far below your level count less.
+* **Points** by the enemy's level colour: red 3, orange 2, yellow 1, green 0.5, grey 0.25. Quick kills multiply: double x1.5, triple x2, four or more x3. Killing your nemesis gives 2 extra.
 * **Announcer**:
   * **First Blood, every day**: the first kill of the day in your friend group. Everyone hears it.
   * **Multi-kills**: Double Kill, Triple Kill, Ultra Kill, Rampage.

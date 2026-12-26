@@ -53,9 +53,9 @@ function Obj:SetScript(n, f) rawset(self, "scripts", rawget(self, "scripts") or 
 function Obj:GetScript(n) return rawget(self, "scripts") and rawget(self, "scripts")[n] end
 function Obj:CreateTexture() return setmetatable({ kind = "Texture", parent = self }, Obj) end
 function Obj:CreateMaskTexture() return setmetatable({ kind = "MaskTexture", parent = self }, Obj) end
-function Obj:SetWidth(w) self.w = w end
-function Obj:SetHeight(h) self.h = h end
-function Obj:GetHeight() return self.h or 20 end
+function Obj:SetWidth(w) rawset(self, "_w", w) end
+function Obj:SetHeight(h) rawset(self, "_h", h) end
+function Obj:GetHeight() return rawget(self, "_h") or 20 end
 function Obj:GetStringWidth() return #(tostring(self.text or "")) * 6 end
 function Obj:GetVerticalScroll() return self.vscroll or 0 end
 function Obj:SetVerticalScroll(v) self.vscroll = v end
@@ -65,8 +65,8 @@ function Obj:SetParent(p) self.parent = p end
 function Obj:IsMouseOver() return false end
 function Obj:CreateFontString() return setmetatable({ kind = "FontString", text = "", parent = self }, Obj) end
 function Obj:SetFont() return true end
-function Obj:SetSize(w, h) self.w, self.h = w, h end
-function Obj:GetWidth() return self.w or 100 end
+function Obj:SetSize(w, h) rawset(self, "_w", w) rawset(self, "_h", h) end
+function Obj:GetWidth() return rawget(self, "_w") or 100 end
 function Obj:GetCenter() return 200, 600 end
 function Obj:GetScale() return self.scale or 1 end
 function Obj:SetScale(s) assert(type(s) == "number" and s > 0, "bad scale") self.scale = s end

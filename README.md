@@ -7,7 +7,7 @@ deaths and assists out in the world, calls out your multi-kills, kill streaks an
 announcer and big kill popups, paints your fights on a hex map of the world, and turns it all into points,
 trophies and a weekly ranking with your friends. No guild needed. Type **`/dsd`**.
 
-**Version 4.0.0.** English and German (Deutsch). Please report what you see in game.
+**Version 4.0.1.** English and German (Deutsch). Please report what you see in game.
 
 <p align="center">
   <img src="docs/img/dsd4-home.png" alt="Home" width="49%">
@@ -28,8 +28,8 @@ trophies and a weekly ranking with your friends. No guild needed. Type **`/dsd`*
 * **First start**: three quick choices (language, how much DSD should say, a first friend) and you are done.
   Until your first fight, Home shows the next steps instead of empty numbers.
 * **Home**: your kills, deaths, assists and streak for today, this week, this month or all time, your friends
-  with level, K/D and status, your latest fights and the highlights of that time.
-* **Profile** on the left: level and XP, all-time numbers and points, your next goal, your rivals and your best
+  with level, K/D, their kill streak right now and status, your latest fights and the highlights of that time.
+* **Profile** on the left: level and XP, all-time numbers and points, the streak right now, your next goal, your rivals and your best
   zone. Click a friend's name to see their profile there.
 * **Map**: every open-world zone of Kalimdor and the Eastern Kingdoms on a honeycomb, after Grudgekeeper's War
   Map. **Me**: gold where you win, brown where it is even, red where you lose, with your K/D in the zone.
@@ -40,12 +40,15 @@ trophies and a weekly ranking with your friends. No guild needed. Type **`/dsd`*
   and the zone is **liberated**.
 * **Fights**: every fight by day, with filters and a search. Click one for the enemy, the players around, what
   was special about it and **Show on map**.
-* **Leaderboard**: points this week (a new round every Monday), the best of the week, a weekly group challenge
+* **Leaderboard**: points this week (a new round every Monday), **All time** (everyone by total points, with
+  K/D/A and best streak), the best of the week, a weekly group challenge
   and a bounty on the enemy who kills your group most (both can be switched off). **Trophies**: cups to fight
   over, goals to reach forever and a few just for fun ("Trampled by a Gnome"). **Classes**: how you do against
   every enemy class.
-* **Points**: 1 per kill. Enemies far below your level (grey) give 1 point per 5 kills, at most 3 a day.
-  Streaks and revenge on your nemesis give extra, against enemies at your level or above.
+* **Points** by the enemy's level colour: red 3, orange 2, yellow 1, green 0.5, grey 0.25. Kills within 18 seconds
+  of each other form a chain: its points are added up and multiplied once (double x1.5, triple x2, four or more
+  x3). Grey kills give at most 3 points a day. Killing your nemesis gives 2 extra. Fights from before 4.0.0
+  count 1 point each. Example: two orange kills in a row = (2 + 2) x 1.5 = 6 points.
 * **Announcer**: First Blood every day, multi-kills, streaks up to Beyond Godlike (Holy Shit after 10), plus
   **new lines**: kills today (5 to 50), kills in a row (5 to 50), lifetime kills (100 to 1000), David vs
   Goliath, Area captured, Area liberated, Nemesis, Low-level fail and Gravity fail. **Voice lines**: Classic
@@ -190,7 +193,7 @@ The classic lines:
 | `death_f_12` | Well. That was embarrassing. |
 
 ## Installation
-1. Download **DSD-4.0.0.zip** from [Releases](https://github.com/3mbr4ce/dsd/releases) and put the **`DSD`** folder into `<WoW Forever>/_forever_/Interface/AddOns/`
+1. Download **DSD-4.0.1.zip** from [Releases](https://github.com/3mbr4ce/dsd/releases) and put the **`DSD`** folder into `<WoW Forever>/_forever_/Interface/AddOns/`
    (the folder must contain `DSD.toc` directly). Your fights, friends and settings from earlier versions stay.
 2. Start the game, then type `/dsd`.
 

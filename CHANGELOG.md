@@ -1,5 +1,24 @@
 # Changelog
 
+## 4.0.1 (2026-12-26)
+### Points
+* New points by the enemy's level colour: red 3, orange 2, yellow 1, green 0.5, grey 0.25.
+* Multi-kills multiply: kills within 18 seconds of each other are added up and multiplied once. Double kill x1.5, triple x2, four or more x3. A death ends the chain.
+* Example: two orange kills in a row = (2 + 2) x 1.5 = 6 points. Three quick grey kills = 0.75 x 2 = 1.5 points.
+* Grey kills give at most 3 points a day, counted after the multiplier.
+* Killing your nemesis (an enemy who killed you 5 times or more) gives 2 extra points, after the multiplier.
+* The streak bonus is gone.
+* Fights from before 4.0.0 keep a flat 1 point each.
+* The fight card shows how its points came together (colour, multiplier, nemesis, grey limit).
+
+### Streaks
+* Home: a Streak column in the friends table shows everyone's kill streak right now.
+* The profile shows the streak right now, for you and for any friend you click.
+* A streak now carries over to the next day until a death.
+
+### Leaderboard
+* New view "All time", next to "This week": everyone ranked by total points, with kills, deaths, assists, K/D and best streak. Click a name to see the profile.
+
 ## 4.0.0 (2026-12-24)
 ### New window
 * A new, cleaner window: Home, Map, Fights, Leaderboard and Friends along the top, Settings on the right.

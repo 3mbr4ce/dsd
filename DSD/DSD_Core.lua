@@ -15,7 +15,7 @@ local ADDON, DSD = ...
 local Core = {}
 DSD.Core = Core
 
-DSD.VERSION = "4.0.0"
+DSD.VERSION = "4.0.1"
 DSD.TAGLINE = "Deal Some Death"
 
 ----------------------------------------------------------------------------------------------------
@@ -358,12 +358,13 @@ function Core.ratio(s)
   return (s.k + s.a) / math.max(1, s.d)
 end
 
--- each character's kill streak as their records today show it: kills since their last death (yours live)
+-- each character's kill streak right now: kills since their last death, over days too (yours live). A fall is no
+-- death, so it never ends one.
 function Core.currentStreaks()
-  local today, out, last = Core.today(), {}, {}
+  local out = {}
   local recs = {}
   for _, r in pairs(DSDDB.records) do
-    if r.t and not r.removed and Core.dayKey(r.t) == today and (r.kind == "K" or r.kind == "D") then recs[#recs + 1] = r end
+    if r.t and not r.removed and (r.kind == "K" or r.kind == "D") then recs[#recs + 1] = r end
   end
   table.sort(recs, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.id < b.id end)
   for _, r in ipairs(recs) do

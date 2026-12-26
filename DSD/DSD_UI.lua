@@ -287,6 +287,9 @@ end
 -- The profile (sidebar)
 ----------------------------------------------------------------------------------------------------
 
+local POINTS_TIP = "Red enemy 3, orange 2, yellow 1, green 0.5, grey 0.25. Kills within 18 seconds of each other add up and multiply: double x1.5, triple x2, four or more x3. Grey kills give at most 3 points a day. Your nemesis gives 2 extra. Fights from before 4.0.0 count 1 point."
+UI.POINTS_TIP = POINTS_TIP
+
 function UI.buildSide()
   local s = CreateFrame("Frame", nil, ui.body)
   ui.side = s
@@ -344,7 +347,8 @@ function UI.buildSide()
   end
   s.hAll = head()
   s.kills = kv("Kills") s.deaths = kv("Deaths") s.assists = kv("Assists")
-  s.points = kv("Points", "Points", "1 point per kill. Streaks and revenge give extra. Enemies far below your level count less.")
+  s.points = kv("Points", "Points", POINTS_TIP)
+  s.streak = kv("Streak right now", "Streak right now", "Kills in a row without dying, until now.")
   y = y - 8
   s.hGoal = head()
   s.goal = T.text(s, 12, "ink") s.goal:SetPoint("TOPLEFT", X, y) y = y - 16
@@ -383,9 +387,11 @@ function UI.refreshSide()
   s.xpTip = frac and c.level and L("%d%% to level %d", math.floor(frac * 100), c.level + 1) or nil
   local sum = Stats.summary(who, "all")
   s.hAll:SetText(L("All time"))
-  for _, row in ipairs({ s.kills, s.deaths, s.assists, s.points }) do row.k:SetText(L(row.label)) end
+  for _, row in ipairs({ s.kills, s.deaths, s.assists, s.points, s.streak }) do row.k:SetText(L(row.label)) end
   s.kills.v:SetText(sum.k) s.deaths.v:SetText(sum.d) s.assists.v:SetText(sum.a)
-  s.points.v:SetText(T.color(sum.pts, "gold"))
+  s.points.v:SetText(T.color(Stats.ptsText(sum.pts), "gold"))
+  local st = mine and Core.myStreak() or (Core.currentStreaks()[who] or 0)
+  s.streak.v:SetText(st >= 3 and T.color(st, "gold") or st)
   s.hGoal:SetText(L("Next goal"))
   local k, goal = Stats.nextGoal(who)
   s.goal:SetText(L("%d of %d kills", k, goal))
@@ -519,6 +525,8 @@ function UI.buildHome(page)
     { key = "a", title = function() return L("Assists") end, width = 62, justify = "CENTER", sort = true },
     { key = "kd", title = function() return L("K/D") end, width = 62, justify = "CENTER", sort = true,
       tip = { L("K/D"), L("Kills divided by deaths. Above 1 means you win more than you lose.") } },
+    { key = "st", title = function() return L("Streak") end, width = 62, justify = "CENTER", sort = true,
+      tip = { L("Streak right now"), L("Kills in a row without dying, until now.") } },
     { key = "status", title = function() return L("Status") end, width = 110 },
   }, 25)
   page.table:SetPoint("TOPLEFT") page.table:SetPoint("TOPRIGHT")
@@ -588,7 +596,7 @@ function UI.buildHome(page)
     self.none:ClearAllPoints() self.none:SetPoint("TOPLEFT", self.lrows[1], "TOPLEFT", 8, -6)
     self.hnone:ClearAllPoints() self.hnone:SetPoint("TOPLEFT", self.hrows[1], "TOPLEFT", 8, -6)
     -- the name column takes what is left
-    local fixed = 64 + 62 * 4 + 110
+    local fixed = 64 + 62 * 5 + 110
     self.table.cols[1].width = math.max(150, w - 28 - fixed - 6)
   end
 
@@ -630,8 +638,10 @@ function UI.buildHome(page)
     -- the friends table (you first)
     local data = {}
     local prof = UI.profileName()
+    local streaks = Core.currentStreaks()
     for _, who in ipairs(Stats.people()) do
       local s = Stats.summary(who, period)
+      local st = who == me and Core.myStreak() or (streaks[who] or 0)
       local c = DSDDB.chars[who] or {}
       local status
       if who == me then status = { L("You"), "dim" }
@@ -646,8 +656,8 @@ function UI.buildHome(page)
       data[#data + 1] = {
         cells = { who = { who, c.class }, lvl = { c.level or "-", (c.xp and c.xpMax and c.xpMax > 0) and c.xp / c.xpMax or nil },
           k = s.k, d = s.d, a = s.a, kd = (s.k + s.d > 0) and { string.format("%.2f", kd), T.kdKey(kd) } or { "-", "dim" },
-          status = status },
-        sort = { who = who, lvl = c.level or 0, kd = (s.k + s.d > 0) and kd or -1 },
+          st = { st, st >= 3 and "gold" or "ink" }, status = status },
+        sort = { who = who, lvl = c.level or 0, kd = (s.k + s.d > 0) and kd or -1, st = st },
         selected = UI.sideShown() and who == prof,
         onClick = function() UI.showProfile(who) end,
       }
@@ -770,7 +780,12 @@ function UI.buildFights(page)
       if info.revenge then sp[#sp + 1] = L("Revenge on your nemesis") end
       if info.liberated then sp[#sp + 1] = L("Won back %s", Stats.zoneName(info.liberated)) end
       if info.grey then sp[#sp + 1] = L("Grey kill (far below your level)") end
-      sp[#sp + 1] = L("Points: %d", info.pts or 0)
+      local how = {}
+      if info.color then how[#how + 1] = L(info.color) .. " " .. Stats.ptsText(info.base) end
+      if (info.mult or 1) > 1 then how[#how + 1] = L("%d kills in a row: x%s", info.chain, Stats.ptsText(info.mult)) end
+      if info.revenge then how[#how + 1] = L("nemesis +%d", Stats.NEMESIS_BONUS) end
+      if info.grey and (info.pts or 0) < (info.base or 0) * (info.mult or 1) then how[#how + 1] = L("grey limit for today") end
+      sp[#sp + 1] = L("Points: %s", Stats.ptsText(info.pts)) .. (#how > 0 and ("  (" .. table.concat(how, ", ") .. ")") or "")
     elseif r.kind == "D" then
       if (info.nemesis or 0) >= Stats.NEMESIS_AT then sp[#sp + 1] = L("Nemesis: killed you %d times", info.nemesis) end
       if info.lowfail then sp[#sp + 1] = L("Low-level fail") end
@@ -860,7 +875,7 @@ function UI.buildBoard(page)
   page.view = 1
   page.title, page.desc = T.heading(page)
   page.title:SetPoint("TOPLEFT", 14, -12)
-  page.seg = T.seg(page, { "This week", "Trophies", "Classes" }, function(i) page.view = i page:Refresh() end)
+  page.seg = T.seg(page, { "This week", "All time", "Trophies", "Classes" }, function(i) page.view = i page:Refresh() end)
   page.seg:SetPoint("TOPRIGHT", -14, -14)
 
   -- This week
@@ -884,7 +899,7 @@ function UI.buildBoard(page)
   end
   wk.bh = T.text(wk, 13.5, "gold")
   wk.all = T.button(wk, "", nil, 20, "quiet")
-  wk.all.onClick = function() page.view = 2 page:Refresh() end
+  wk.all.onClick = function() page.view = 3 page:Refresh() end
   wk.tiles = {}
   for i = 1, 4 do
     local c = T.card(wk)
@@ -931,6 +946,21 @@ function UI.buildBoard(page)
     return c
   end
 
+  -- All time: everyone by total points, with K / D / A and best streak
+  page.allTime = T.table(page, {
+    { key = "rank", title = "#", width = 34, justify = "CENTER" },
+    { key = "who", title = function() return L("Name") end, kind = "who", width = 220, sort = true, desc = false },
+    { key = "pts", title = function() return L("Points") end, width = 80, justify = "CENTER", sort = true,
+      tip = { L("Points"), L(POINTS_TIP) } },
+    { key = "k", title = function() return L("Kills") end, width = 66, justify = "CENTER", sort = true },
+    { key = "d", title = function() return L("Deaths") end, width = 66, justify = "CENTER", sort = true },
+    { key = "a", title = function() return L("Assists") end, width = 66, justify = "CENTER", sort = true },
+    { key = "kd", title = function() return L("K/D") end, width = 66, justify = "CENTER", sort = true },
+    { key = "best", title = function() return L("Best streak") end, width = 96, justify = "CENTER", sort = true },
+  }, 30)
+  page.allTime:SetPoint("TOPLEFT", 14, -54) page.allTime:SetPoint("RIGHT", -14, 0)
+  page.allTime.sortKey, page.allTime.sortDesc = "pts", true
+
   -- Classes
   page.classes = T.table(page, {
     { key = "cls", title = function() return L("Class") end, kind = "who", width = 190 },
@@ -944,13 +974,14 @@ function UI.buildBoard(page)
 
   function page:Refresh()
     local w = UI.pageWidth() - 28
-    self.seg:SetLabels({ L("This week"), L("Trophies"), L("Classes") })
+    self.seg:SetLabels({ L("This week"), L("All time"), L("Trophies"), L("Classes") })
     self.seg:Set(self.view)
     self.seg:ClearAllPoints() self.seg:SetPoint("TOPRIGHT", self, "TOPRIGHT", -14, -14)
     self.title:SetText(L("Leaderboard"))
     self.week:SetShown(self.view == 1)
-    self.troph:SetShown(self.view == 2)
-    self.classes:SetShown(self.view == 3)
+    self.allTime:SetShown(self.view == 2)
+    self.troph:SetShown(self.view == 3)
+    self.classes:SetShown(self.view == 4)
     self.cnone:SetShown(false)
     local S = Core.S()
     if self.view == 1 then
@@ -965,7 +996,7 @@ function UI.buildBoard(page)
           r.rank:SetText(i) T.setColor(r.rank, i == 1 and "gold" or "dim")
           r.who:Set(b.who, classOf(b.who))
           r.bar:Set(b.pts / top, i == 1 and "gold" or "barOff")
-          r.pts:SetText(b.pts)
+          r.pts:SetText(Stats.ptsText(b.pts))
           r:Show()
         else r:Hide() r.name = nil end
       end
@@ -1021,6 +1052,24 @@ function UI.buildBoard(page)
         end
       end
     elseif self.view == 2 then
+      self.desc:SetText(L("Everyone's points since they started. Click a name to see the profile."))
+      local data = {}
+      for i, b in ipairs(Stats.allTimeBoard()) do
+        local s = b.s
+        local kd = s.k / math.max(1, s.d)
+        data[#data + 1] = {
+          cells = { rank = { i, i == 1 and "gold" or "dim" }, who = { b.who, classOf(b.who) }, pts = { Stats.ptsText(b.pts), "gold" },
+            k = s.k, d = s.d, a = s.a, kd = (s.k + s.d > 0) and { string.format("%.2f", kd), T.kdKey(kd) } or { "-", "dim" },
+            best = s.best },
+          sort = { who = b.who, pts = b.pts, kd = (s.k + s.d > 0) and kd or -1 },
+          onClick = function() UI.selectTab("home") UI.showProfile(b.who) end,
+        }
+      end
+      self.allTime.cols[2].width = math.max(150, w - (34 + 80 + 66 * 4 + 96))
+      self.allTime:SetData(data)
+      self.cnone:SetShown(#data == 0)
+      self.cnone:SetText(L("No fights yet"))
+    elseif self.view == 3 then
       self.desc:SetText(L("Cups to fight over and goals to reach."))
       local cw = (w - 2 * 12) / 3
       local heads = { { "Cups", "One holder, until a friend does better" }, { "Forever", "Yours once you reach the goal" },
@@ -1037,7 +1086,7 @@ function UI.buildBoard(page)
         c.t:SetText(L(cup.title)) c.d:SetText(L(cup.desc))
         if cup.holder then
           c.x:SetText(T.classText(cup.holder.who, classOf(cup.holder.who)))
-          c.r:SetText(math.floor(cup.holder.v + 0.5))
+          c.r:SetText(Stats.ptsText(cup.holder.v))
         else c.x:SetText(T.color(L("Nobody yet"), "dim")) c.r:SetText("") end
         c.bar:Hide()
         T.setBorder(c, "line")

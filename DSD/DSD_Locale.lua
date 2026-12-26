@@ -476,3 +476,14 @@ do local add = {
   ["Mage"] = "Magier", ["Warlock"] = "Hexenmeister", ["Druid"] = "Druide", ["Death Knight"] = "Todesritter", ["Monk"] = "Mönch", ["Demon Hunter"] = "Dämonenjäger", ["Evoker"] = "Rufer",
   ["Kills"] = "Kills", ["Assists"] = "Assists", ["Yes"] = "Ja", ["Experience"] = "Erfahrung",
 } for k, v in pairs(add) do if DE[k] == nil then DE[k] = v end end end
+
+-- texts added with 4.0.1
+do local add = {
+  ["Red enemy 3, orange 2, yellow 1, green 0.5, grey 0.25. Kills within 18 seconds of each other add up and multiply: double x1.5, triple x2, four or more x3. Grey kills give at most 3 points a day. Your nemesis gives 2 extra. Fights from before 4.0.0 count 1 point."] = "Roter Feind 3, orange 2, gelb 1, grün 0,5, grau 0,25. Kills innerhalb von 18 Sekunden werden zusammengezählt und multipliziert: Doppelkill x1,5, Dreifach x2, ab vier x3. Graue Kills geben höchstens 3 Punkte am Tag. Deine Nemesis gibt 2 extra. Kämpfe von vor 4.0.0 zählen 1 Punkt.",
+  ["Streak right now"] = "Serie gerade", ["Kills in a row without dying, until now."] = "Kills in Folge ohne zu sterben, bis jetzt.",
+  ["Streak"] = "Serie", ["All time"] = "Gesamt", ["Best streak"] = "Beste Serie", ["#"] = "#",
+  ["Everyone's points since they started. Click a name to see the profile."] = "Die Punkte aller seit dem Start. Klick auf einen Namen für das Profil.",
+  ["Points: %s"] = "Punkte: %s", ["%d kills in a row: x%s"] = "%d Kills hintereinander: x%s", ["nemesis +%d"] = "Nemesis +%d",
+  ["grey limit for today"] = "Grau-Limit für heute",
+  ["red"] = "rot", ["orange"] = "orange", ["yellow"] = "gelb", ["green"] = "grün", ["grey"] = "grau",
+} for k, v in pairs(add) do if DE[k] == nil then DE[k] = v end end end

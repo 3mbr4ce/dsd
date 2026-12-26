@@ -49,8 +49,37 @@ function Stats.isLowFail(foeLevel, myLevel)
 end
 
 Stats.NEMESIS_AT = 5           -- an enemy who killed you this often is your nemesis
-Stats.GREY_PER_POINT = 5       -- grey kills for one point
-Stats.GREY_POINTS_A_DAY = 3    -- at most this many such points a day
+Stats.GREY_POINTS_A_DAY = 3    -- at most this many points a day from grey kills (after the multiplier)
+
+-- 4.0.1 points: the enemy's level colour, as the game shows it next to their name
+--   red 5+ levels above you (or "??"), orange 3-4 above, yellow 2 below to 2 above, green below that, grey far below
+Stats.COLOR_POINTS = { red = 3, orange = 2, yellow = 1, green = 0.5, grey = 0.25 }
+Stats.CHAIN = 18               -- seconds: a kill this soon after the one before joins the multi-kill chain
+Stats.NEMESIS_BONUS = 2        -- extra points for killing your nemesis, after the multiplier
+
+-- the multiplier for a chain of n kills: double x1.5, triple x2, four or more x3
+function Stats.multiplier(n)
+  if n >= 4 then return 3 elseif n == 3 then return 2 elseif n == 2 then return 1.5 end
+  return 1
+end
+
+-- an enemy's level colour seen from your level; nil when a level is unknown (fights from before 4.0.0)
+function Stats.conColor(foeLevel, myLevel)
+  foeLevel, myLevel = tonumber(foeLevel), tonumber(myLevel)
+  if not myLevel or not foeLevel then return nil end
+  if foeLevel <= 0 or foeLevel >= myLevel + 5 then return "red" end
+  if foeLevel >= myLevel + 3 then return "orange" end
+  if foeLevel >= myLevel - 2 then return "yellow" end
+  if Stats.isGrey(foeLevel, myLevel) then return "grey" end
+  return "green"
+end
+
+-- points as text: whole numbers plain, else up to two decimals (1.5, 0.25)
+function Stats.ptsText(v)
+  v = tonumber(v) or 0
+  if math.abs(v - math.floor(v + 0.5)) < 0.001 then return tostring(math.floor(v + 0.5)) end
+  return (string.format("%.2f", v):gsub("0$", ""))
+end
 
 ----------------------------------------------------------------------------------------------------
 -- Periods
@@ -197,8 +226,9 @@ local function pass()
   local D = { rec = {}, who = {} }
   for who, list in pairs(byWho) do
     sorted(list)
-    local P = { list = list, deathsBy = {}, killsOf = {}, greyDay = {}, greyPts = {}, liberated = 0, libZones = {},
+    local P = { list = list, deathsBy = {}, killsOf = {}, greyPts = {}, liberated = 0, libZones = {},
       zones = {}, challenge = {}, revenge = 0, goliath = 0, trampled = nil, lifetimeKills = 0 }
+    local chains, chain, lastKill = {}, nil, nil
     D.who[who] = P
     for _, r in ipairs(list) do
       local x = { pts = 0 }
@@ -207,6 +237,7 @@ local function pass()
       local Z = zid and P.zones[zid]
       if zid and not Z then Z = { k = 0, a = 0, d = 0 } P.zones[zid] = Z end
       if r.kind == "D" then
+        chain = nil                                -- a death ends the multi-kill chain
         if r.foe then P.deathsBy[r.foe] = (P.deathsBy[r.foe] or 0) + 1 x.nemesis = P.deathsBy[r.foe] end
         if Stats.isLowFail(r.fl, r.ml) then x.lowfail = true P.trampled = r end
         if Z then Z.d = Z.d + 1 end
@@ -223,22 +254,21 @@ local function pass()
       elseif r.kind == "K" then
         P.lifetimeKills = P.lifetimeKills + 1
         x.lifetime = P.lifetimeKills
-        local day = Core.dayKey(r.t)
-        local grey = Stats.isGrey(r.fl, r.ml)
-        x.grey = grey or nil
-        if grey then
-          P.greyDay[day] = (P.greyDay[day] or 0) + 1
-          if P.greyDay[day] % Stats.GREY_PER_POINT == 0 and (P.greyPts[day] or 0) < Stats.GREY_POINTS_A_DAY then
-            P.greyPts[day] = (P.greyPts[day] or 0) + 1
-            x.pts = 1
-          end
-        else
-          x.pts = 1
-          if Stats.isYellow(r.fl, r.ml) then
-            if (r.st or 0) >= 3 then x.pts = x.pts + 1 x.streakBonus = true end
-            if r.foe and (P.deathsBy[r.foe] or 0) >= Stats.NEMESIS_AT then x.pts = x.pts + 2 x.revenge = true end
-          end
+        -- the kill's colour points; fights from before 4.0.0 (no level of yours saved) stay at a flat 1 point
+        local color = r.ml and (Stats.conColor(r.fl, r.ml) or "yellow") or nil
+        x.color = color
+        x.grey = color == "grey" or nil
+        x.base = color and Stats.COLOR_POINTS[color] or 1
+        x.day = Core.dayKey(r.t)
+        if color and color ~= "grey" and Stats.isYellow(r.fl, r.ml)
+            and r.foe and (P.deathsBy[r.foe] or 0) >= Stats.NEMESIS_AT then x.revenge = true end
+        -- the multi-kill chain: each kill within 18 s of the one before
+        if not (chain and lastKill and (r.t or 0) - (lastKill.t or 0) <= Stats.CHAIN) then
+          chain = {}
+          chains[#chains + 1] = chain
         end
+        chain[#chain + 1] = x
+        lastKill = r
         if r.foe and (P.deathsBy[r.foe] or 0) >= Stats.NEMESIS_AT then P.revenge = P.revenge + 1 end
         if Stats.isGoliath(r.fl, r.ml) then P.goliath = P.goliath + 1 x.goliath = true end
         if r.foe then P.killsOf[r.foe] = (P.killsOf[r.foe] or 0) + 1 end
@@ -257,6 +287,21 @@ local function pass()
         end
       elseif r.kind == "A" then
         if Z then Z.a = Z.a + 1 end
+      end
+    end
+    -- points: the colour points of a chain added up and multiplied once, grey points capped a day, nemesis on top
+    for _, c in ipairs(chains) do
+      local m = Stats.multiplier(#c)
+      for _, x in ipairs(c) do
+        x.mult, x.chain = m, #c
+        local p = x.base * m
+        if x.grey then
+          local used = P.greyPts[x.day] or 0
+          p = math.max(0, math.min(p, Stats.GREY_POINTS_A_DAY - used))
+          P.greyPts[x.day] = used + p
+        end
+        if x.revenge then p = p + Stats.NEMESIS_BONUS end
+        x.pts = p
       end
     end
   end
@@ -485,6 +530,17 @@ function Stats.weekBoard()
   local out = {}
   for _, who in ipairs(Stats.people()) do
     local s = Stats.summary(who, "week")
+    out[#out + 1] = { who = who, pts = s.pts, s = s }
+  end
+  table.sort(out, function(a, b) if a.pts ~= b.pts then return a.pts > b.pts end return a.who < b.who end)
+  return out
+end
+
+-- everyone by points since they started (the Leaderboard's All time)
+function Stats.allTimeBoard()
+  local out = {}
+  for _, who in ipairs(Stats.people()) do
+    local s = Stats.summary(who, "all")
     out[#out + 1] = { who = who, pts = s.pts, s = s }
   end
   table.sort(out, function(a, b) if a.pts ~= b.pts then return a.pts > b.pts end return a.who < b.who end)

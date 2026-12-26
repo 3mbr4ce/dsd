@@ -599,6 +599,66 @@ do
   check("migrate: old fights count", d.Stats.summary("Old User", "all").k == 1 and d.Stats.zoneOf(D.DSDDB.records["Old User-1"]) ~= nil)
 end
 
+
+-- 4.0.1 points: colour points, multi-kill chains multiplied once, grey limit, nemesis bonus, old fights 1 point
+do
+  local E = M.newClient({ first = "Pts", surname = "Test" })
+  local t0 = E.time() - 3 * 86400
+  local recs, n = {}, 0
+  local function add(kind, fl, dt, foe, ml)
+    n = n + 1
+    local id = "Pts Friend-" .. n
+    recs[id] = { id = id, who = "Pts Friend", kind = kind, t = t0 + dt, foe = foe or ("Foe " .. n), fc = "MAGE", fl = fl,
+      ml = ml == false and nil or (ml or 30), z = "Duskwood" }
+    return id
+  end
+  local red = add("K", 35, 0)                                   -- alone: 3
+  local o1, o2 = add("K", 33, 1000), add("K", 34, 1010)          -- two orange: (2 + 2) x 1.5 = 6
+  local g1, g2, g3 = add("K", 15, 2000), add("K", 15, 2010), add("K", 15, 2020)   -- three grey: 0.75 x 2 = 1.5
+  local y1, y2, y3, y4 = add("K", 30, 3000), add("K", 31, 3015), add("K", 29, 3030), add("K", 28, 3040)  -- 4 x 1 x 3 = 12
+  local gr = add("K", 26, 4000)                                 -- green: 0.5
+  local brk1 = add("K", 30, 5000) add("D", 30, 5005, "Some One") local brk2 = add("K", 30, 5010)  -- a death breaks the chain
+  local old = add("K", 30, 6000, nil, false)                    -- before 4.0.0: no level of yours, flat 1
+  local skull = add("K", -1, 7000)                              -- "??": red
+  for i = 1, 5 do add("D", 31, 8000 + i * 100, "Nem Foe") end
+  local nem = add("K", 31, 9000, "Nem Foe")                     -- yellow 1 + nemesis 2
+  -- grey limit: 4 quick greys on another day = 1 x 3 = 3, then more greys that day give nothing
+  local c1 = add("K", 10, 86400) add("K", 10, 86405) add("K", 10, 86410) local c4 = add("K", 10, 86415)
+  local c5 = add("K", 10, 86500)
+  E.DSDDB = { v = 4, settings = { setupDone = true }, records = recs, friends = { ["pts friend"] = { name = "Pts Friend", added = 1 } }, chars = {} }
+  local e = boot(E)
+  local S = e.Stats
+  local function pts(id) return S.info(recs[id]).pts end
+  check("points: red alone 3", pts(red) == 3, pts(red))
+  check("points: two orange 6", pts(o1) + pts(o2) == 6, pts(o1) + pts(o2))
+  check("points: three grey 1.5", math.abs(pts(g1) + pts(g2) + pts(g3) - 1.5) < 1e-9, pts(g1) + pts(g2) + pts(g3))
+  check("points: four yellow 12", pts(y1) + pts(y2) + pts(y3) + pts(y4) == 12)
+  check("points: green 0.5", pts(gr) == 0.5)
+  check("points: a death breaks the chain", pts(brk1) == 1 and pts(brk2) == 1, pts(brk1) .. "/" .. pts(brk2))
+  check("points: old fight 1", pts(old) == 1)
+  check("points: skull is red", pts(skull) == 3)
+  check("points: nemesis +2", pts(nem) == 3 and S.info(recs[nem]).revenge)
+  local day2 = pts(c1) + pts(recs["Pts Friend-" .. (tonumber(c1:match("%d+$")) + 1)].id) + pts(recs["Pts Friend-" .. (tonumber(c1:match("%d+$")) + 2)].id) + pts(c4)
+  check("points: grey chain capped at 3", math.abs(day2 - 3) < 1e-9, day2)
+  check("points: grey limit reached", pts(c5) == 0, pts(c5))
+  check("points: text", S.ptsText(1.5) == "1.5" and S.ptsText(0.25) == "0.25" and S.ptsText(6) == "6" and S.ptsText(0.5) == "0.5")
+  check("points: colours", S.conColor(35, 30) == "red" and S.conColor(33, 30) == "orange" and S.conColor(28, 30) == "yellow"
+    and S.conColor(26, 30) == "green" and S.conColor(22, 30) == "grey" and S.conColor(30, nil) == nil)
+  local total = S.summary("Pts Friend", "all").pts
+  check("points: total", math.abs(total - (3 + 6 + 1.5 + 12 + 0.5 + 2 + 1 + 3 + 3 + 3)) < 1e-9, total)
+  -- friends' streak over days, the All time board, the fight card
+  check("streak: over days", e.Core.currentStreaks()["Pts Friend"] == 6, e.Core.currentStreaks()["Pts Friend"])
+  e.UI.show(true)
+  e.UI.selectTab("board")
+  e.UI.pages.board.seg.buttons[2]:Click()
+  check("all time board", e.UI.pages.board.allTime:IsShown() and e.UI.pages.board.allTime.rows[1].data.cells.pts[1] == S.ptsText(total), e.UI.pages.board.allTime.rows[1].data.cells.pts[1])
+  for i = 1, 4 do e.UI.pages.board.seg.buttons[i]:Click() end
+  e.UI.openFight(recs[o2])
+  a.UI.selectTab("home")
+  local row1 = a.UI.pages.home.table.rows[1]
+  check("home: streak column", row1 and row1.data.cells.st ~= nil and a.UI.ui.side.streak.v:GetText() ~= nil)
+end
+
 -- the game's Options > AddOns page
 check("options page registered", A.optionsCategory ~= nil and A.optionsPanel ~= nil)
 A.optionsPanel:Show()
