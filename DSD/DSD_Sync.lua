@@ -65,11 +65,14 @@ local function friendOnlineByList(name)
   return info.connected and true or false
 end
 
--- whether a whisper to this friend makes sense now
+-- whether a whisper to this friend makes sense now. The game's friend list may only say "online" (4.0.3: its
+-- "offline" is not trusted any more: with names like "First Last" it can answer for the wrong entry, and then
+-- nothing was ever sent to a friend who was clearly online and talking to us). Whispering someone offline only costs
+-- a hidden "No player named ..." line.
 function Sync.reachable(f)
-  local list = friendOnlineByList(f.name)
-  if list ~= nil then return list end
+  if friendOnlineByList(f.name) == true then return true end
   if f.online then return true end
+  if f.heardAt and time() - f.heardAt < 600 then return true end
   return not f.triedAt or time() - f.triedAt > OFFLINE_RETRY
 end
 
@@ -199,7 +202,8 @@ local function onMessage(text, sender)
   local kind = p[1]
   local f = Core.friend(sender)
   if not f then return end
-  f.online, f.lastSeen, f.triedAt = true, time(), nil
+  f.online, f.lastSeen, f.triedAt, f.heardAt = true, time(), nil, time()
+  f.msgs = (f.msgs or 0) + 1
 
   if kind == "H" then
     local c = DSDDB.chars[f.name] or {}
@@ -227,6 +231,7 @@ local function onMessage(text, sender)
   elseif kind == "R" then
     local r = parseRecord(p, f.name)
     if r and Core.store(r) then
+      f.gotAt = time()
       Core.changed()
       -- live: the friend's own kill, just now
       if r.who == f.name and not r.man and r.kind ~= "X" and r.t and math.abs(time() - r.t) < 120 and DSD.Announce then
@@ -259,6 +264,22 @@ function Sync.forceAll()
 end
 
 function Sync.statsChanged() statsDirty = true end
+
+-- /dsd status: what sharing looks like right now, per friend
+function Sync.status()
+  local out = {}
+  local held = {}
+  for _, r in pairs(DSDDB.records) do if r.who then held[r.who] = (held[r.who] or 0) + 1 end end
+  out[#out + 1] = DSD.L("Sharing: %s, %d messages waiting to be sent.", Core.S().sync and DSD.L("on") or DSD.L("off"), #queue)
+  for _, f in ipairs(Core.friendList()) do
+    local c = DSDDB.chars[f.name] or {}
+    local function ago(t) if not t then return DSD.L("never") end return DSD.L("%d min ago", math.floor((time() - t) / 60)) end
+    out[#out + 1] = DSD.L("%s: %s, DSD %s, %d fights of theirs here, last message %s, last new fight %s, friend list says %s.",
+      f.name, f.online and DSD.L("online") or DSD.L("offline"), c.ver or "?", held[f.name] or 0, ago(f.heardAt or f.lastSeen),
+      ago(f.gotAt), tostring(friendOnlineByList(f.name)))
+  end
+  return out
+end
 
 function Sync.start()
   if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX) end

@@ -508,6 +508,17 @@ function Map.build(page, UI)
     side.card:Hide()
     if opened then
       local z = mine[opened] or { k = 0, a = 0, d = 0, list = {} }
+      if friendsView then
+        -- Friends: everyone's fights in this zone, with their marks
+        z = { k = 0, a = 0, d = 0, list = {} }
+        for _, who in ipairs(Stats.people()) do
+          local zz = Stats.zones(who, period)[opened]
+          if zz then
+            z.k, z.a, z.d = z.k + zz.k, z.a + zz.a, z.d + zz.d
+            for _, r in ipairs(zz.list) do z.list[#z.list + 1] = r end
+          end
+        end
+      end
       zv.name:SetText(Stats.zoneName(opened))
       zv.desc:SetText(L("Every mark is one fight."))
       zv.lines[1].lab:SetText(L("Kills")) zv.lines[1].val:SetText(z.k)

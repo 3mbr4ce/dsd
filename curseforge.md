@@ -23,7 +23,7 @@
 ![One zone](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd4-zone.png)
 
 * **Win-back challenges**: where you lose a lot, DSD gives you a goal. Reach it and hear **"Area liberated!"**
-* **Fights**: every fight by day, with filters and a search. Click one for the enemy, the players around, what was special about it and **Show on map**.
+* **Fights**: every fight by day, yours and your friends', with filters and a search. Click one for the enemy, the players around, what was special about it and **Show on map**.
 ![Fights](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd4-fights.png)
 
 * **Leaderboard**: points this week (new round every Monday), an **All time** ranking, the best of the week, a weekly group challenge and a bounty on the enemy who kills your group most. **Trophies**: cups, forever goals and a few just for fun, like "Trampled by a Gnome". **Classes**: how you do against every enemy class.
@@ -71,6 +71,7 @@ Forever closes the combat log to addons, so DSD uses what the game still gives: 
 * `/dsd home`, `/dsd map`, `/dsd fights`, `/dsd board`, `/dsd friends`, `/dsd settings`
 * `/dsd add-fight` adds a fight by hand
 * `/dsd sync` asks every friend for what you missed
+* `/dsd status` shows how sharing with each friend is doing
 * `/dsd files` looks for your own sound files again
 * `/dsd demo` turns sample data on or off (made-up data, display only)
 * `/dsd test` plays the next kill of a test streak, `/dsd sounds` plays every sound

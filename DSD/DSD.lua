@@ -18,6 +18,7 @@ local function help()
   UI.say(L("/dsd add-fight  add a fight by hand   /dsd sync  ask your friends again"))
   UI.say(L("/dsd test  a pretend kill   /dsd sounds  every voice line   /dsd files  look for your own sound files"))
   UI.say(L("/dsd demo  sample data on or off   /dsd about  credits and links"))
+  UI.say(L("/dsd status  how sharing with each friend is doing"))
 end
 
 local TABS = { home = "home", dashboard = "home", highlights = "home", map = "map", heatmap = "map", fights = "fights",
@@ -50,6 +51,8 @@ SlashCmdList.DSD = function(msg)
       or L("Sample data off: your real data is back."))
   elseif cmd == "sync" then
     DSD.Sync.forceAll() UI.say(L("Asking your friends for their kills and stats."))
+  elseif cmd == "status" then
+    for _, line in ipairs(DSD.Sync.status()) do UI.say(line) end
   elseif cmd == "about" then DSD.Options.open()
   elseif cmd == "test" then Announce.testNext()
   elseif cmd == "sounds" then Announce.testAll()

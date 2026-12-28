@@ -475,9 +475,15 @@ local function fightRow(parent, w)
     local kind = rec.kind == "K" and "kill" or rec.kind == "A" and "assist" or "death"
     self.mark:Kind(kind)
     local name = T.classText(rec.foe or "?", rec.fc)
-    local text = rec.kind == "K" and L("You killed %s", name) or rec.kind == "A" and L("You helped kill %s", name)
-      or L("You died to %s", name)
-    if rec.who ~= Core.me() then text = text .. T.color("  (" .. rec.who .. ")", "dim") end
+    local text
+    if rec.who == Core.me() then
+      text = rec.kind == "K" and L("You killed %s", name) or rec.kind == "A" and L("You helped kill %s", name)
+        or L("You died to %s", name)
+    else
+      local who = T.classText(rec.who, classOf(rec.who))
+      text = rec.kind == "K" and L("%s killed %s", who, name) or rec.kind == "A" and L("%s helped kill %s", who, name)
+        or L("%s died to %s", who, name)
+    end
     self.text:SetText(text)
     self.when:SetText(UI.ago(rec.t))
     if selected then T.solid(self.bg, "sel") else self.bg:SetColorTexture(0, 0, 0, 0) end
@@ -485,6 +491,15 @@ local function fightRow(parent, w)
   return r
 end
 UI.fightRow = fightRow
+
+-- everyone's fights: you, your other characters and your friends (newest first)
+function UI.allFights(filter)
+  local people = {}
+  for _, p in ipairs(Stats.people()) do people[p] = true end
+  return Core.records(function(r)
+    return (r.kind == "K" or r.kind == "D" or r.kind == "A") and people[r.who] and (not filter or filter(r))
+  end)
+end
 
 -- your own fights: this character and your others (newest first)
 function UI.myFights(filter)
@@ -704,6 +719,9 @@ function UI.buildFights(page)
   page.search.onChange = function(text) page.query = text page:Refresh() end
   page.seg = T.seg(page, { "All", "Kills", "Deaths", "Assists" }, function(i) page.filter = i page:Refresh() end)
   page.seg:SetPoint("RIGHT", page.search, "LEFT", -8, 0)
+  page.who = "all"
+  page.whoDD = T.dropdown(page, 140, {}, function(_, key) page.who = key page.sel = nil page:Refresh() end)
+  T.tip(page.whoDD, function() return L("Whose fights"), L("Everyone, only yours, or one friend.") end)
 
   page.list = T.scroll(page)
   page.list:SetPoint("TOPLEFT", 14, -54)
@@ -758,7 +776,7 @@ function UI.buildFights(page)
     local kind = r.kind == "K" and "Kill" or r.kind == "A" and "Assist" or "Death"
     c.title:SetText(L(kind) .. (r.man and T.color("  " .. L("(added by hand)"), "dim") or ""))
     T.setColor(c.title, r.kind == "K" and "kill" or r.kind == "A" and "assist" or "death")
-    c.where:SetText(Stats.recordZone(r) .. ", " .. UI.ago(r.t))
+    c.where:SetText((r.who ~= Core.me() and (r.who .. ", ") or "") .. Stats.recordZone(r) .. ", " .. UI.ago(r.t))
     c.hEnemy:SetText(L("Enemy"))
     c.enemy:Set(r.foe or "?", r.fc)
     c.elvl:SetText(r.fl and L("Level %s %s", r.fl > 0 and r.fl or "??", T.className(r.fc)) or T.className(r.fc))
@@ -810,10 +828,21 @@ function UI.buildFights(page)
     self.seg:ClearAllPoints() self.seg:SetPoint("RIGHT", self.search, "LEFT", -8, 0)
     local want = KINDS[self.filter]
     local q = (self.query or ""):lower()
-    local recs = UI.myFights(function(r)
+    local opts = { { "all", L("Everyone") }, { "me", L("Only mine") } }
+    for _, p in ipairs(Stats.people()) do if not Core.isOwn(p) then opts[#opts + 1] = { p, p } end end
+    local known = false
+    for _, o in ipairs(opts) do if o[1] == self.who then known = true end end
+    if not known then self.who = "all" end
+    self.whoDD:SetOptions(opts)
+    self.whoDD:SetKey(self.who)
+    self.whoDD:ClearAllPoints() self.whoDD:SetPoint("RIGHT", self.seg, "LEFT", -8, 0)
+    local who = self.who
+    local recs = UI.allFights(function(r)
       if want and r.kind ~= want then return false end
+      if who == "me" and not Core.isOwn(r.who) then return false end
+      if who ~= "all" and who ~= "me" and r.who ~= who then return false end
       if q ~= "" then
-        local hay = ((r.foe or "") .. " " .. (r.z or "") .. " " .. Stats.recordZone(r)):lower()
+        local hay = ((r.foe or "") .. " " .. (r.who or "") .. " " .. (r.z or "") .. " " .. Stats.recordZone(r)):lower()
         if not hay:find(q, 1, true) then return false end
       end
       return true

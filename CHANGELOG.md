@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.0.3 (2026-12-28)
+### Fixes
+* Sharing: your new fights are sent to a friend even when the game's own friend list wrongly reports that friend as offline. Before, DSD trusted the friend list and sent nothing, while the friend still showed as online in DSD.
+* Fights: shows your friends' fights again, not only your own ("Kira Stonewell killed ..."). A new menu picks Everyone, Only mine or one friend. The search also finds a friend's name.
+* Map: in the Friends view, an opened zone shows everyone's fights and marks, not only yours.
+
+### New
+* `/dsd status`: for each friend, whether they are online, their DSD version, how many of their fights you hold, and when the last message and the last new fight arrived. Use it if a friend's fights don't show up.
+
 ## 4.0.2 (2026-12-26)
 ### Fixes
 * Tables: the numbers now sit right under their column titles. Before, the values drifted further right with every column (Leaderboard, Home, Friends, Classes).

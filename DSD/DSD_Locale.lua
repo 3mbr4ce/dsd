@@ -487,3 +487,14 @@ do local add = {
   ["grey limit for today"] = "Grau-Limit für heute",
   ["red"] = "rot", ["orange"] = "orange", ["yellow"] = "gelb", ["green"] = "grün", ["grey"] = "grau",
 } for k, v in pairs(add) do if DE[k] == nil then DE[k] = v end end end
+
+-- texts added with 4.0.3
+do local add = {
+  ["%s killed %s"] = "%s hat %s getötet", ["%s helped kill %s"] = "%s hat geholfen, %s zu töten", ["%s died to %s"] = "%s ist an %s gestorben",
+  ["Whose fights"] = "Wessen Kämpfe", ["Everyone, only yours, or one friend."] = "Alle, nur deine oder die eines Freundes.",
+  ["Everyone"] = "Alle", ["Only mine"] = "Nur meine",
+  ["Sharing: %s, %d messages waiting to be sent."] = "Teilen: %s, %d Nachrichten warten aufs Senden.",
+  ["on"] = "an", ["off"] = "aus", ["never"] = "nie", ["online"] = "online", ["offline"] = "offline",
+  ["%s: %s, DSD %s, %d fights of theirs here, last message %s, last new fight %s, friend list says %s."] = "%s: %s, DSD %s, %d Kämpfe von ihm/ihr hier, letzte Nachricht %s, letzter neuer Kampf %s, Freundesliste sagt %s.",
+  ["/dsd status  how sharing with each friend is doing"] = "/dsd status  wie das Teilen mit jedem Freund läuft",
+} for k, v in pairs(add) do if DE[k] == nil then DE[k] = v end end end

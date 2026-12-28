@@ -600,6 +600,47 @@ do
 end
 
 
+
+-- 4.0.3: sharing when the game's friend list says "offline" by mistake, friends' fights on Fights and the map
+do
+  A.C_FriendList = { GetFriendInfo = function() return { connected = false } end }
+  B.C_FriendList = A.C_FriendList
+  local n0 = 0 for _ in pairs(B.DSDDB.records) do n0 = n0 + 1 end
+  A.units.nameplate80 = { name = "List", surname = "Liar", level = 30, class = "MAGE", race = "Orc", guid = "Player-9-Liar", enemy = true }
+  A.fire("NAME_PLATE_UNIT_ADDED", "nameplate80")
+  A.fire("PARTY_KILL", "Player-1-Ember", "Player-9-Liar")
+  M.advance(3)
+  local got = false
+  for _, r in pairs(B.DSDDB.records) do if r.foe == "List Liar" then got = true end end
+  check("sync: friend list saying offline does not stop a live kill", got)
+  A.C_FriendList, B.C_FriendList = nil, nil
+  local st = a.Sync.status()
+  check("sync: /dsd status lines", #st >= 2 and st[2]:find("Kara Stone", 1, true) ~= nil, st[2])
+  A.SlashCmdList.DSD("status")
+  -- Fights: everyone by default, then one friend, then only mine
+  a.UI.selectTab("fights")
+  local fp = a.UI.pages.fights
+  fp.search:SetText("")
+  fp.seg.buttons[1]:Click()
+  local friends = false
+  for _, r in ipairs(fp.rows) do if r:IsShown() and r.rec.who == "Kara Stone" then friends = true end end
+  check("fights: friends' fights listed", friends)
+  fp.who = "Kara Stone" fp:Refresh()
+  check("fights: one friend", fp.rows[1]:IsShown() and fp.rows[1].rec.who == "Kara Stone")
+  fp.who = "me" fp:Refresh()
+  check("fights: only mine", fp.rows[1].rec.who == "Ember Brace")
+  fp.who = "all" fp:Refresh()
+  -- the map: in Friends, an opened zone has everyone's fights
+  local mp = a.UI.pages.map
+  a.UI.selectTab("map")
+  mp.state.view, mp.state.period = 2, 4
+  mp:OpenZone(1424, 4)
+  mp.state.view = 2
+  mp:Refresh()
+  check("map: friends' zone opens", mp.state.zone == 1424)
+  mp.state.zone, mp.state.view = nil, 1
+end
+
 -- 4.0.1 points: colour points, multi-kill chains multiplied once, grey limit, nemesis bonus, old fights 1 point
 do
   local E = M.newClient({ first = "Pts", surname = "Test" })

@@ -7,7 +7,7 @@ deaths and assists out in the world, calls out your multi-kills, kill streaks an
 announcer and big kill popups, paints your fights on a hex map of the world, and turns it all into points,
 trophies and a weekly ranking with your friends. No guild needed. Type **`/dsd`**.
 
-**Version 4.0.2.** English and German (Deutsch). Please report what you see in game.
+**Version 4.0.3.** English and German (Deutsch). Please report what you see in game.
 
 <p align="center">
   <img src="docs/img/dsd4-home.png" alt="Home" width="49%">
@@ -38,7 +38,7 @@ trophies and a weekly ranking with your friends. No guild needed. Type **`/dsd`*
   every fight (circle kill, triangle assist, X death) and who did what there.
 * **Win-back challenges**: where you lose a lot, DSD sets a goal (kills in a row there without dying). Reach it
   and the zone is **liberated**.
-* **Fights**: every fight by day, with filters and a search. Click one for the enemy, the players around, what
+* **Fights**: every fight by day, yours and your friends' (or only yours, or one friend's), with filters and a search. Click one for the enemy, the players around, what
   was special about it and **Show on map**.
 * **Leaderboard**: points this week (a new round every Monday), **All time** (everyone by total points, with
   K/D/A and best streak), the best of the week, a weekly group challenge
@@ -193,7 +193,7 @@ The classic lines:
 | `death_f_12` | Well. That was embarrassing. |
 
 ## Installation
-1. Download **DSD-4.0.2.zip** from [Releases](https://github.com/3mbr4ce/dsd/releases) and put the **`DSD`** folder into `<WoW Forever>/_forever_/Interface/AddOns/`
+1. Download **DSD-4.0.3.zip** from [Releases](https://github.com/3mbr4ce/dsd/releases) and put the **`DSD`** folder into `<WoW Forever>/_forever_/Interface/AddOns/`
    (the folder must contain `DSD.toc` directly). Your fights, friends and settings from earlier versions stay.
 2. Start the game, then type `/dsd`.
 
@@ -206,6 +206,7 @@ The classic lines:
 | `/dsd home`, `map`, `fights`, `board`, `friends`, `settings` | open that tab |
 | `/dsd add-fight` | add a fight by hand |
 | `/dsd sync` | ask every friend for what you missed |
+| `/dsd status` | how sharing with each friend is doing |
 | `/dsd files` | look for your own sound files again |
 | `/dsd demo` | sample data on or off (made-up data, display only) |
 | `/dsd test` | the next kill of a pretend streak (try it a few times quickly) |
