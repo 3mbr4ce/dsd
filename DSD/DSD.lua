@@ -3,8 +3,8 @@
 -- DotA-style announcer with popups, a hex map of your zones (after Grudgekeeper's War Map, MIT), points, trophies
 -- and a weekly leaderboard with your friends, shared over hidden addon whispers. /dsd
 -- Files: DSD_Locale (English / German), DSD_Theme (looks and parts), DSD_Core (data, detection, streaks),
---        DSD_HexData + DSD_ZoneArt (Grudgekeeper's map data), DSD_Stats (points, zones, trophies), DSD_Sync (friends),
---        DSD_Announce (popups, sounds), DSD_Demo (sample data), DSD_Map, DSD_Settings and DSD_UI (the window),
+--        DSD_HexData + DSD_ZoneArt (Grudgekeeper's map data), DSD_Stats (points, zones), DSD_Trophies (the collection), DSD_Sync (friends),
+--        DSD_Announce (popups, sounds), DSD_Demo (sample data), DSD_Map, DSD_Settings, DSD_UI and DSD_TrophyTab (the window),
 --        DSD_Options (the game's Options > AddOns page), this file (start, slash commands).
 local ADDON, DSD = ...
 local Core, UI, Announce = DSD.Core, DSD.UI, DSD.Announce
@@ -14,7 +14,7 @@ local function help()
   UI.say("DSD " .. DSD.VERSION .. " - " .. DSD.TAGLINE)
   UI.say(L("/dsd  open or close DSD"))
   UI.say(L("/dsd add First Last  add a friend   /dsd remove First Last  remove one"))
-  UI.say("/dsd home  /dsd map  /dsd fights  /dsd board  /dsd friends  /dsd settings")
+  UI.say("/dsd home  /dsd map  /dsd fights  /dsd board  /dsd trophies  /dsd friends  /dsd settings")
   UI.say(L("/dsd add-fight  add a fight by hand   /dsd sync  ask your friends again"))
   UI.say(L("/dsd test  a pretend kill   /dsd sounds  every voice line   /dsd files  look for your own sound files"))
   UI.say(L("/dsd demo  sample data on or off   /dsd about  credits and links"))
@@ -22,7 +22,7 @@ local function help()
 end
 
 local TABS = { home = "home", dashboard = "home", highlights = "home", map = "map", heatmap = "map", fights = "fights",
-  board = "board", leaderboard = "board", trophies = "board", friends = "friends", settings = "settings",
+  board = "board", leaderboard = "board", trophies = "trophies", trophy = "trophies", friends = "friends", settings = "settings",
   options = "settings", config = "settings" }
 
 SLASH_DSD1 = "/dsd"
@@ -87,6 +87,7 @@ boot:SetScript("OnEvent", function(self, event, name)
     Core.start()
     DSD.Sync.start()
     DSD.Options.register()
+    DSD.Trophies.init()
     -- first start: three quick choices
     if not Core.S().setupDone then
       UI.show(true)

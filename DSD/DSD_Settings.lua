@@ -37,7 +37,7 @@ local RESET = {
   calls = { "volume", "voiceSet", "deathCalls", "friendPopups", "friendSounds", "sound" },
   multi = { "multiWindow" },
   fcalls = { "friendAnnouncer" },
-  popups = { "popups", "popupStyle", "popupScale", "popupDuration", "popupPos" },
+  popups = { "popups", "trophyPopups", "popupStyle", "popupScale", "popupDuration", "popupPos" },
   mapp = { "mapView", "mapColor", "challenges", "weekly", "bounty" },
 }
 
@@ -381,6 +381,7 @@ function build.popups(c)
     test.b:SetLabel(L("Show a test popup"))
   end)
   toggleRow(c, "Show popups", "Off: you only hear the voice.", "popups")
+  toggleRow(c, "Trophy popups", "A popup when you earn a trophy.", "trophyPopups")
   local STY = { { "fire", "Fire" }, { "modern", "Modern" }, { "classic", "Blizzard" } }
   local st = T.dropdown(c, 150, {}, function(_, key) S().popupStyle = key end)
   row(c, "Style", "Fire is the classic DSD popup.", st)

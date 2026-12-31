@@ -306,6 +306,7 @@ function Map.build(page, UI)
     if GameTooltip then GameTooltip:Hide() end
   end)
   hit:SetScript("OnClick", function(_, button)
+    if page.picker then page.picker:Hide() end
     if button == "RightButton" then if P.zone then P.zone = nil page:Refresh() end return end
     if P.zone then return end
     local c = under()
@@ -316,6 +317,138 @@ function Map.build(page, UI)
   -- the opened zone: its own map and the marks
   ----------------------------------------------------------------------------------------------
   local tiles, marks = {}, {}
+  -- the marks sit on their own layer over the hover frame, so each one can be hovered and clicked
+  local markLayer = CreateFrame("Frame", nil, box)
+  markLayer:SetAllPoints()
+  markLayer:SetFrameLevel(hit:GetFrameLevel() + 10)
+  page.markLayer = markLayer
+  page.marks = marks
+
+  -- a fight in one line, for the tooltip and the picker
+  local function fightLine(r)
+    local who = T.classText(r.who or "?", (DSDDB.chars[r.who] or {}).class)
+    local foe = T.classText(r.foe or "?", r.fc)
+    if r.who == Core.me() then
+      if r.kind == "K" then return L("You killed %s", foe) elseif r.kind == "A" then return L("You helped kill %s", foe) end
+      return L("You died to %s", foe)
+    end
+    if r.kind == "K" then return L("%s killed %s", who, foe)
+    elseif r.kind == "A" then return L("%s helped kill %s", who, foe) end
+    return L("%s died to %s", who, foe)
+  end
+  Map.fightLine = fightLine
+  local function fightDetail(r)
+    local parts = {}
+    if r.fl or r.fc then
+      parts[#parts + 1] = (r.fl and L("Level %s", r.fl > 0 and r.fl or "??") .. " " or "") .. T.className(r.fc)
+    end
+    parts[#parts + 1] = DSD.UI.ago(r.t)
+    if r.kind == "K" then
+      local info = Stats.info(r)
+      if info.pts then parts[#parts + 1] = L("Points: %s", Stats.ptsText(info.pts)) end
+    end
+    local out = table.concat(parts, "  ·  ")
+    local with = {}
+    for _, a in ipairs(r.allies or {}) do with[#with + 1] = a end
+    if #with > 0 then out = out .. "\n" .. L("With %s", table.concat(with, ", ")) end
+    if r.kind == "A" and r.by then out = out .. "\n" .. L("Killed by %s", r.by) end
+    return out
+  end
+  Map.fightDetail = fightDetail
+
+  -- several fights on one spot: a small list to pick one
+  local picker = T.box(box, "head", "btnE", "Frame")
+  page.picker = picker
+  picker:SetFrameLevel(markLayer:GetFrameLevel() + 20)
+  picker:SetWidth(300)
+  picker:Hide()
+  picker.h = T.text(picker, 12, "gold") picker.h:SetPoint("TOPLEFT", 8, -6)
+  picker.rows = {}
+  function picker:Open(mk)
+    local recs = mk.recs
+    self.zone = P.zone
+    self.h:SetText(L("%d fights here. Pick one:", #recs))
+    for i, r in ipairs(recs) do
+      if i > 10 then break end
+      local b = self.rows[i]
+      if not b then
+        b = CreateFrame("Button", nil, self)
+        b:SetHeight(20)
+        b.hl = T.hover(b, 0.1)
+        b.t = T.text(b, 11.5, "ink") b.t:SetPoint("LEFT", 6, 0) b.t:SetPoint("RIGHT", -6, 0)
+        b:SetScript("OnClick", function(self2) picker:Hide() DSD.UI.openFight(self2.rec) end)
+        self.rows[i] = b
+      end
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", self, "TOPLEFT", 2, -24 - (i - 1) * 20)
+      b:SetPoint("RIGHT", self, "RIGHT", -2, 0)
+      b.rec = r
+      b.t:SetText(fightLine(r) .. T.color("  " .. DSD.UI.ago(r.t), "dim"))
+      b:Show()
+    end
+    local n = math.min(10, #recs)
+    for i = n + 1, #self.rows do self.rows[i]:Hide() end
+    self:SetHeight(28 + n * 20)
+    self:ClearAllPoints()
+    -- open towards the middle of the map
+    local x = mk.px or 0
+    local y = mk.py or 0
+    local W, Hh = box:GetWidth() or 480, box:GetHeight() or 350
+    local px = (x > W / 2) and (x - 300 - 10) or (x + 10)
+    local py = (y > Hh / 2) and (y - self:GetHeight() + 10) or (y - 10)
+    self:SetPoint("TOPLEFT", box, "TOPLEFT", math.max(2, px), -math.max(2, py))
+    self:Show()
+  end
+
+  local function markTip(mk)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(mk, "ANCHOR_RIGHT")
+    local recs = mk.recs
+    if #recs == 1 then
+      local r = recs[1]
+      GameTooltip:SetText(L(r.kind == "K" and "Kill" or r.kind == "A" and "Assist" or "Death"), 1, 0.82, 0)
+      GameTooltip:AddLine(fightLine(r), 1, 1, 1, true)
+      GameTooltip:AddLine(fightDetail(r), 0.85, 0.85, 0.85, true)
+      GameTooltip:AddLine(L("Click to open it in Fights."), 0.6, 0.6, 0.6, true)
+    else
+      GameTooltip:SetText(L("%d fights here", #recs), 1, 0.82, 0)
+      for i, r in ipairs(recs) do
+        if i > 6 then GameTooltip:AddLine(L("and %d more", #recs - 6), 0.7, 0.7, 0.7) break end
+        GameTooltip:AddLine(fightLine(r), 1, 1, 1, true)
+        GameTooltip:AddLine("   " .. fightDetail(r):gsub("\n", "  ·  "), 0.75, 0.75, 0.75, true)
+      end
+      GameTooltip:AddLine(L("Click to pick one."), 0.6, 0.6, 0.6, true)
+    end
+    GameTooltip:Show()
+  end
+
+  local function newMark()
+    local mk = CreateFrame("Button", nil, markLayer)
+    mk:SetSize(16, 16)
+    mk:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    mk.tex = T.mark(mk, 11)
+    mk.tex:SetPoint("CENTER", 0, 0)
+    mk.tex:SetDrawLayer("OVERLAY", 2)
+    mk.more = T.text(mk, 9, "white", "CENTER")
+    mk.more:SetPoint("BOTTOMLEFT", mk, "TOPRIGHT", -6, -6)
+    mk:SetScript("OnEnter", function(self)
+      self.tex:SetSize(15, 15)
+      self:SetFrameLevel(markLayer:GetFrameLevel() + 5)
+      markTip(self)
+    end)
+    mk:SetScript("OnLeave", function(self)
+      self.tex:SetSize(11, 11)
+      self:SetFrameLevel(markLayer:GetFrameLevel() + 1)
+      if GameTooltip then GameTooltip:Hide() end
+    end)
+    mk:SetScript("OnClick", function(self, button)
+      if GameTooltip then GameTooltip:Hide() end
+      if button == "RightButton" then picker:Hide() P.zone = nil page:Refresh() return end
+      if #self.recs == 1 then picker:Hide() DSD.UI.openFight(self.recs[1]) else picker:Open(self) end
+    end)
+    return mk
+  end
+
   local function zoneMap(id, list)
     local W, Hh = box:GetWidth() or 480, box:GetHeight() or 350
     local lw, lh, squares = mapSquares(id)
@@ -354,10 +487,13 @@ function Map.build(page, UI)
       t:SetSize(lw * k, lh * k)
       t:Show()
     end
-    -- the marks: where each fight was (a fight from before 4.0.0, or indoors, has no spot)
+    -- the marks: where each fight was (a fight from before 4.0.0, or indoors, has no spot). Fights closer than a
+    -- few pixels share one mark: its tooltip lists them all and a click lets you pick one.
     for _, m in ipairs(marks) do m:Hide() end
+    if picker.zone ~= id then picker:Hide() end     -- a refresh (a friend's fight came in) keeps it open
     local n = 0
     local rect = {}
+    local spots = {}
     for _, r in ipairs(list) do
       local x, y
       if type(r.m) == "number" and type(r.x) == "number" and type(r.y) == "number" then
@@ -376,15 +512,29 @@ function Map.build(page, UI)
         end
       end
       if x and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
-        n = n + 1
-        local mk = marks[n] or T.mark(zoneLayer, 11)
-        marks[n] = mk
-        mk:SetDrawLayer("OVERLAY", 2)
-        mk:Kind(r.kind == "K" and "kill" or r.kind == "A" and "assist" or "death")
-        mk:ClearAllPoints()
-        mk:SetPoint("CENTER", zoneLayer, "TOPLEFT", ox + x * lw * k, -(oy + y * lh * k))
-        mk:Show()
+        local px, py = ox + x * lw * k, oy + y * lh * k
+        local spot
+        for _, sp in ipairs(spots) do
+          if (sp.px - px) ^ 2 + (sp.py - py) ^ 2 <= 36 then spot = sp break end
+        end
+        if spot then spot.recs[#spot.recs + 1] = r
+        else spots[#spots + 1] = { px = px, py = py, recs = { r } } end
       end
+    end
+    for _, sp in ipairs(spots) do
+      table.sort(sp.recs, function(a, b) return (a.t or 0) > (b.t or 0) end)
+      n = n + 1
+      local mk = marks[n] or newMark()
+      marks[n] = mk
+      mk.recs, mk.px, mk.py = sp.recs, sp.px, sp.py
+      local r = sp.recs[1]
+      mk.tex:Kind(r.kind == "K" and "kill" or r.kind == "A" and "assist" or "death")
+      mk.tex:SetSize(11, 11)
+      mk.more:SetText(#sp.recs > 1 and tostring(#sp.recs) or "")
+      mk:SetFrameLevel(markLayer:GetFrameLevel() + 1)
+      mk:ClearAllPoints()
+      mk:SetPoint("CENTER", markLayer, "TOPLEFT", sp.px, -sp.py)
+      mk:Show()
     end
     return n
   end
@@ -412,6 +562,8 @@ function Map.build(page, UI)
     local opened = P.zone
     hex:SetShown(not opened)
     zoneLayer:SetShown(opened ~= nil)
+    markLayer:SetShown(opened ~= nil)
+    if not opened then picker:Hide() end
     legend:SetShown(not opened)
 
     -- the honeycomb

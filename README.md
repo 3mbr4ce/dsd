@@ -7,7 +7,7 @@ deaths and assists out in the world, calls out your multi-kills, kill streaks an
 announcer and big kill popups, paints your fights on a hex map of the world, and turns it all into points,
 trophies and a weekly ranking with your friends. No guild needed. Type **`/dsd`**.
 
-**Version 4.0.3.** English and German (Deutsch). Please report what you see in game.
+**Version 4.1.0.** English and German (Deutsch). Please report what you see in game.
 
 <p align="center">
   <img src="docs/img/dsd4-home.png" alt="Home" width="49%">
@@ -35,16 +35,24 @@ trophies and a weekly ranking with your friends. No guild needed. Type **`/dsd`*
   Map. **Me**: gold where you win, brown where it is even, red where you lose, with your K/D in the zone.
   **Friends**: the friend with the most kills and assists holds the zone, in their own colour; a tie is grey
   (contested). Today, Week, Month or All time. Click a zone to open it: the game's own map of it with a mark for
-  every fight (circle kill, triangle assist, X death) and who did what there.
+  every fight (circle kill, triangle assist, X death) and who did what there. Hover a mark to see who killed whom,
+  class, level, time, points and helpers; click it to open that fight on the Fights tab. Fights on the same spot share
+  one mark with a number: its tooltip lists them all and a click lets you pick one.
 * **Win-back challenges**: where you lose a lot, DSD sets a goal (kills in a row there without dying). Reach it
   and the zone is **liberated**.
 * **Fights**: every fight by day, yours and your friends' (or only yours, or one friend's), with filters and a search. Click one for the enemy, the players around, what
   was special about it and **Show on map**.
 * **Leaderboard**: points this week (a new round every Monday), **All time** (everyone by total points, with
   K/D/A and best streak), the best of the week, a weekly group challenge
-  and a bounty on the enemy who kills your group most (both can be switched off). **Trophies**: cups to fight
-  over, goals to reach forever and a few just for fun ("Trampled by a Gnome"). **Classes**: how you do against
+  and a bounty on the enemy who kills your group most (both can be switched off). **Classes**: how you do against
   every enemy class.
+* **Trophies** (own tab): a collection to gather, like achievements. Cups to fight over, goals to reach and a few
+  just for fun ("Trampled by a Gnome"). Earned trophies light up with their date, the rest show your progress, and
+  the top shows your total ("5 of 19"). Hover a trophy for your progress and what is still missing; click it for
+  every friend's progress bar and who holds or has earned it. Trophies come in **sets**: Set 1 has the 14 from 4.0,
+  new versions add new sets (Set 2: Winter, 5 trophies, came with 4.1.0) with a "New" badge. Each trophy says whether
+  your older fights count or whether it starts at zero. Earned stays earned; a cup moves on to whoever is best, but
+  your collection remembers that you held it. A popup tells you when you earn one.
 * **Points** by the enemy's level colour: red 3, orange 2, yellow 1, green 0.5, grey 0.25. Kills within 18 seconds
   of each other form a chain: its points are added up and multiplied once (double x1.5, triple x2, four or more
   x3). Grey kills give at most 3 points a day. Killing your nemesis gives 2 extra. Fights from before 4.0.0
@@ -57,7 +65,9 @@ trophies and a weekly ranking with your friends. No guild needed. Type **`/dsd`*
   and a Test button. Presets: Default, First blood only, Off, Custom.
 * **Popups** in three styles (Fire, Modern, Blizzard), size, duration and position.
 * **Friends**: they share their kills over hidden addon whispers. Pick your own map colour.
-* **Three looks** (Modern, Blizzard, Grudge), a window size setting, English or German.
+* **Three looks** (Modern, Blizzard, Grudge), a window size setting, English or German. The **maximize** button
+  beside the close button makes the window big (most of the room goes to the map, the text grows and lists show more
+  rows); a second click brings it back, and DSD remembers the choice.
 * **Settings** sorted into pages with a search; **Show all settings** adds a page for every group of calls.
 * Battlegrounds can count too (off by default). Falling deaths count nowhere. Your streak survives a /reload.
 * Sample data, adding a fight by hand, a minimap button and a page in the game's **Options > AddOns**.
@@ -193,7 +203,7 @@ The classic lines:
 | `death_f_12` | Well. That was embarrassing. |
 
 ## Installation
-1. Download **DSD-4.0.3.zip** from [Releases](https://github.com/3mbr4ce/dsd/releases) and put the **`DSD`** folder into `<WoW Forever>/_forever_/Interface/AddOns/`
+1. Download **DSD-4.1.0.zip** from [Releases](https://github.com/3mbr4ce/dsd/releases) and put the **`DSD`** folder into `<WoW Forever>/_forever_/Interface/AddOns/`
    (the folder must contain `DSD.toc` directly). Your fights, friends and settings from earlier versions stay.
 2. Start the game, then type `/dsd`.
 
@@ -203,7 +213,7 @@ The classic lines:
 | `/dsd` | open or close DSD |
 | `/dsd add First Last` | add a friend (no name: your target) |
 | `/dsd remove First Last` | remove a friend |
-| `/dsd home`, `map`, `fights`, `board`, `friends`, `settings` | open that tab |
+| `/dsd home`, `map`, `fights`, `board`, `trophies`, `friends`, `settings` | open that tab |
 | `/dsd add-fight` | add a fight by hand |
 | `/dsd sync` | ask every friend for what you missed |
 | `/dsd status` | how sharing with each friend is doing |
@@ -217,7 +227,8 @@ The classic lines:
 ## Tests
 `lua5.1 tests/run_tests.lua` runs pretend clients against a WoW API mock: detection, rumbles, every announcer
 call 1 to 12, voice line sets, own files, falls, map spots, points, zones, the new window and its settings,
-German texts, live sharing, login catch-up, relaying and moving 3.x data to 4.0.
+German texts, live sharing, login catch-up, relaying, moving 3.x data to 4.0, the trophy collection, the big window
+and the map marks.
 
 ## Credits
 * **[Grudgekeeper](https://www.curseforge.com/wow/addons/grudgekeeper)** by vebjorn

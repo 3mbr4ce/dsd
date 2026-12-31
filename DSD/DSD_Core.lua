@@ -15,7 +15,7 @@ local ADDON, DSD = ...
 local Core = {}
 DSD.Core = Core
 
-DSD.VERSION = "4.0.3"
+DSD.VERSION = "4.1.0"
 DSD.TAGLINE = "Deal Some Death"
 
 ----------------------------------------------------------------------------------------------------
@@ -114,6 +114,8 @@ Core.DEFAULTS = {
   skin = "modern",          -- (before 4.0.0) modern | classic (Blizzard) | grudge
   popupStyle = "fire",      -- fire (Grudgekeeper-like) | modern | classic
   popups = true,
+  trophyPopups = true,      -- a popup when you earn a trophy (4.1.0)
+  maximized = false,        -- the big window (4.1.0)
   popupScale = 100,
   popupDuration = 2.5,   -- seconds a popup stays on screen
   sound = true,

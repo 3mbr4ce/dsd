@@ -498,3 +498,63 @@ do local add = {
   ["%s: %s, DSD %s, %d fights of theirs here, last message %s, last new fight %s, friend list says %s."] = "%s: %s, DSD %s, %d Kämpfe von ihm/ihr hier, letzte Nachricht %s, letzter neuer Kampf %s, Freundesliste sagt %s.",
   ["/dsd status  how sharing with each friend is doing"] = "/dsd status  wie das Teilen mit jedem Freund läuft",
 } for k, v in pairs(add) do if DE[k] == nil then DE[k] = v end end end
+
+-- texts added with 4.1.0
+do local add = {
+  -- the About page (no donation request in the game since 4.1.0)
+  ["Hey, I'm 3mbr4ce. Right now I spend most of my time in WoW Forever. I'm a pretty casual player, but I know the game, my class and addons really well.\n\nDSD started with a simple wish: out in the world, my friends and I wanted to know who is really dealing some death. It keeps your kills, deaths and assists, shares them with your friends without a guild, and calls out your streaks like an arena announcer.\n\nI build my addons for the way I play and figured some of you might enjoy them too (all of them are on my CurseForge page). Have fun out there, and see you in the world."] =
+    "Hey, ich bin 3mbr4ce. Gerade verbringe ich die meiste Zeit in WoW Forever. Ich spiele eher gemütlich, kenne das Spiel, meine Klasse und Addons aber richtig gut.\n\nDSD begann mit einem einfachen Wunsch: Draußen in der Welt wollten meine Freunde und ich wissen, wer wirklich austeilt. Es merkt sich deine Kills, Tode und Assists, teilt sie ohne Gilde mit deinen Freunden und ruft deine Serien aus wie ein Arena-Ansager.\n\nIch baue meine Addons so, wie ich spiele, und dachte, einigen von euch gefallen sie vielleicht auch (alle findest du auf meiner CurseForge-Seite). Viel Spaß da draußen, wir sehen uns in der Welt.",
+  -- the Trophies tab
+  ["Trophies"] = "Trophäen", ["All"] = "Alle", ["Everyone"] = "Alle", ["K/D"] = "K/D",
+  ["A collection to gather. New ones come with new versions. Click a trophy to see everyone."] = "Eine Sammlung zum Vervollständigen. Mit neuen Versionen kommen neue dazu. Klick auf eine Trophäe, um alle zu sehen.",
+  ["Your collection"] = "Deine Sammlung", ["%s's collection"] = "Sammlung von %s", ["%d of %d"] = "%d von %d", ["%s of %s"] = "%s von %s",
+  ["Set 1"] = "Set 1", ["Set 2: Winter"] = "Set 2: Winter",
+  ["The first trophies, from DSD 4.0"] = "Die ersten Trophäen, seit DSD 4.0", ["New in DSD 4.1"] = "Neu in DSD 4.1",
+  ["Cup"] = "Pokal", ["Goal"] = "Ziel", ["Just for fun"] = "Nur zum Spaß",
+  ["You hold it"] = "Du hältst ihn", ["You hold it."] = "Du hältst ihn.", ["Held by %s"] = "Gehalten von %s", ["Held by %s."] = "Gehalten von %s.",
+  ["you held it before"] = "du hattest ihn schon", ["held before"] = "hatte ihn schon", ["Holds it"] = "Hält ihn",
+  ["Earned %s"] = "Erreicht am %s", ["Earned before 4.1.0"] = "Erreicht vor 4.1.0",
+  ["Yours: %s"] = "Deins: %s", ["Yours: %s of %s"] = "Deins: %s von %s",
+  ["Click for everyone's progress."] = "Klick für den Fortschritt aller.", ["Click a trophy to see more."] = "Klick auf eine Trophäe für mehr.",
+  ["Nobody holds it yet. One fight that counts and it is yours."] = "Noch hält ihn niemand. Ein Kampf, der zählt, und er gehört dir.",
+  ["You hold it. Next best: %s with %s."] = "Du hältst ihn. Dahinter: %s mit %s.",
+  ["%s holds it with %s. You have %s: %s behind."] = "%s hält ihn mit %s. Du hast %s: %s dahinter.",
+  ["%s of %s. %s more to go."] = "%s von %s. Noch %s.",
+  ["Your fights from before count."] = "Deine bisherigen Kämpfe zählen mit.",
+  ["Starts at zero: counts fights from %s on."] = "Startet bei null: zählt Kämpfe ab dem %s.",
+  ["Trophy earned!"] = "Trophäe erreicht!", ["Trophy earned: %s"] = "Trophäe erreicht: %s",
+  ["+%d new"] = "+%d neu",
+  ["Trophy popups"] = "Trophäen-Popups", ["A popup when you earn a trophy."] = "Ein Popup, wenn du eine Trophäe erreichst.",
+  -- what each trophy is for
+  ["Whoever has the most points this week holds it. A new round starts every Monday."] = "Wer diese Woche die meisten Punkte hat, hält ihn. Jeden Montag beginnt eine neue Runde.",
+  ["The longest kill streak without dying."] = "Die längste Kill-Serie, ohne zu sterben.",
+  ["Hold the most zones on the Friends map: in a zone, the one with the most kills and assists holds it."] = "Halte die meisten Gebiete auf der Freunde-Karte: In einem Gebiet hält es, wer die meisten Kills und Assists hat.",
+  ["The first kill of the day in your group is first blood. Most first bloods holds it."] = "Der erste Kill des Tages in deiner Gruppe ist First Blood. Wer die meisten hat, hält ihn.",
+  ["The most assists: you helped and someone else got the kill."] = "Die meisten Assists: Du hast geholfen und jemand anderes hat den Kill bekommen.",
+  ["Kill enemies who are at least 5 levels above you."] = "Töte Feinde, die mindestens 5 Level über dir sind.",
+  ["Your nemesis is an enemy who killed you 5 times or more. Kill them once."] = "Deine Nemesis ist ein Feind, der dich 5-mal oder öfter getötet hat. Töte ihn einmal.",
+  ["Get at least one kill in 20 different zones."] = "Hol mindestens einen Kill in 20 verschiedenen Gebieten.",
+  ["Kill each enemy class at least 10 times."] = "Töte jede feindliche Klasse mindestens 10-mal.",
+  ["Win back a zone you were losing: take the challenges on the Map tab."] = "Erobere ein Gebiet zurück, in dem du verloren hast: Nimm die Herausforderungen auf der Karte an.",
+  ["Get 1000 kills, all time."] = "Hol insgesamt 1000 Kills.",
+  ["Fall to your death 10 times. Falling never counts as a death in your numbers."] = "Stirb 10-mal durch Fallen. Fallen zählt nie als Tod in deinen Zahlen.",
+  ["Whoever died most this week holds it. Not a trophy anyone wants."] = "Wer diese Woche am öftesten gestorben ist, hält ihn. Den will keiner.",
+  ["The last one of you who was killed by an enemy 10 or more levels below them holds it."] = "Wer von euch zuletzt von einem Feind getötet wurde, der 10 oder mehr Level darunter war, hält ihn.",
+  ["Kill Machine"] = "Tötungsmaschine", ["2000 kills"] = "2000 Kills", ["Get 2000 kills, all time."] = "Hol insgesamt 2000 Kills.",
+  ["Night Owl"] = "Nachteule", ["25 kills between midnight and 5 am"] = "25 Kills zwischen Mitternacht und 5 Uhr",
+  ["Get 25 kills between 0:00 and 5:00 at night (your own clock)."] = "Hol 25 Kills zwischen 0:00 und 5:00 Uhr nachts (nach deiner Uhr).",
+  ["Hat Trick"] = "Hattrick", ["Three kills in one chain"] = "Drei Kills in einer Kette",
+  ["Get three kills, each within 18 seconds of the one before."] = "Hol drei Kills, jeder innerhalb von 18 Sekunden nach dem vorigen.",
+  ["Colour Wheel"] = "Farbkreis", ["A kill of every colour in one day"] = "Ein Kill jeder Farbe an einem Tag",
+  ["On one day, kill an enemy of each colour: red, orange, yellow and green (by their level against yours)."] = "Töte an einem Tag einen Feind jeder Farbe: rot, orange, gelb und grün (nach seinem Level im Vergleich zu deinem).",
+  ["Old Grudge"] = "Alter Groll", ["Kill your nemesis 5 times"] = "Töte deine Nemesis 5-mal",
+  ["Kill an enemy who killed you 5 times or more. Five times."] = "Töte einen Feind, der dich 5-mal oder öfter getötet hat. Fünfmal.",
+  -- the big window
+  ["Maximize"] = "Maximieren", ["Normal size"] = "Normale Größe", ["Back to the normal window."] = "Zurück zum normalen Fenster.",
+  ["A big window: more room for the map, bigger text and more rows everywhere."] = "Ein großes Fenster: mehr Platz für die Karte, größere Schrift und überall mehr Zeilen.",
+  -- the map's marks
+  ["%d fights here"] = "%d Kämpfe hier", ["%d fights here. Pick one:"] = "%d Kämpfe hier. Wähl einen:",
+  ["Click to open it in Fights."] = "Klick, um ihn unter Kämpfe zu öffnen.", ["Click to pick one."] = "Klick, um einen zu wählen.",
+  ["and %d more"] = "und %d weitere",
+  ["/dsd home  /dsd map  /dsd fights  /dsd board  /dsd trophies  /dsd friends  /dsd settings"] = "/dsd home  /dsd map  /dsd fights  /dsd board  /dsd trophies  /dsd friends  /dsd settings",
+} for k, v in pairs(add) do if DE[k] == nil then DE[k] = v end end end

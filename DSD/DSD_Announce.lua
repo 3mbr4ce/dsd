@@ -352,8 +352,8 @@ local function build()
 
   -- modern card
   pop.card = CreateFrame("Frame", nil, pop)
-  pop.card:SetPoint("CENTER", pop, "CENTER", 0, 0)
-  pop.card:SetSize(440, 92)
+  pop.card:SetPoint("CENTER", pop, "CENTER", 0, -6)
+  pop.card:SetSize(440, 112)
   pop.card.bg = pop.card:CreateTexture(nil, "BACKGROUND")
   pop.card.bg:SetAllPoints()
   pop.card.accent = pop.card:CreateTexture(nil, "BORDER")
@@ -363,8 +363,8 @@ local function build()
 
   -- Blizzard dialog
   pop.dialog = CreateFrame("Frame", nil, pop, template)
-  pop.dialog:SetPoint("CENTER", pop, "CENTER", 0, 0)
-  pop.dialog:SetSize(460, 104)
+  pop.dialog:SetPoint("CENTER", pop, "CENTER", 0, -6)
+  pop.dialog:SetSize(460, 126)
   if pop.dialog.SetBackdrop then
     pop.dialog:SetBackdrop({
       bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",

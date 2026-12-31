@@ -619,8 +619,7 @@ function Stats.bounty()
 end
 
 ----------------------------------------------------------------------------------------------------
--- Trophies. Cups: one holder, until a friend does better. Forever: yours once you reach the goal.
--- Just for fun: not everybody wants these. Add a row to a list to add a trophy.
+-- Trophy helpers. The trophies (sets, cups, goals, the collection) are in DSD_Trophies.lua since 4.1.0.
 ----------------------------------------------------------------------------------------------------
 
 local function leader(fn)
@@ -649,83 +648,7 @@ function Stats.firstBloods(who)
   return n
 end
 
-Stats.CUPS = {
-  { "King of the week", "Most points this week", function(w) return Stats.summary(w, "week").pts end },
-  { "The Immortal", "Longest streak", function(w) return math.max(DSDDB.best[w] or 0, Stats.summary(w, "all").best) end },
-  { "Landlord", "Most zones held", function(w) return Stats.zonesHeld("all")[w] or 0 end },
-  { "Early Bird", "Most first bloods", function(w) return Stats.firstBloods(w) end },
-  { "Team Player", "Most assists", function(w) return Stats.summary(w, "all").a end },
-}
-
-function Stats.cups()
-  local out = {}
-  for _, c in ipairs(Stats.CUPS) do out[#out + 1] = { title = c[1], desc = c[2], holder = leader(c[3]) } end
-  return out
-end
-
-local function classesKilled(who)
-  local P = Stats.person(who)
-  local t, n = {}, 0
-  for _, r in ipairs(P and P.list or {}) do if r.kind == "K" and r.fc then t[r.fc] = (t[r.fc] or 0) + 1 end end
-  local seen = 0
-  for _, k in pairs(t) do seen = seen + 1 if k >= 10 then n = n + 1 end end
-  return n, math.max(8, seen)
-end
-
-local function zonesWithKills(who)
-  local P, n = Stats.person(who), 0
-  for _, z in pairs(P and P.zones or {}) do if z.k > 0 then n = n + 1 end end
-  return n
-end
-
--- { title, desc, function(who) -> current, goal }
-Stats.FOREVER = {
-  { "Goliath Slayer", "Kill 10 enemies 5+ levels above you", function(w) local P = Stats.person(w) return P and P.goliath or 0, 10 end },
-  { "Sweet Revenge", "Kill your nemesis", function(w) local P = Stats.person(w) return math.min(1, P and P.revenge or 0), 1 end },
-  { "Globetrotter", "Kills in 20 different zones", function(w) return zonesWithKills(w), 20 end },
-  { "Class Enemy", "Kill every class 10 times", function(w) return classesKilled(w) end },
-  { "Liberator", "Win back 5 zones", function(w) local P = Stats.person(w) return P and P.liberated or 0, 5 end },
-  { "Thousand Slayer", "1000 kills", function(w) local P = Stats.person(w) return P and P.lifetimeKills or 0, 1000 end },
-}
-
-function Stats.forever(who)
-  local out = {}
-  for _, t in ipairs(Stats.FOREVER) do
-    local cur, goal = t[3](who)
-    out[#out + 1] = { title = t[1], desc = t[2], cur = math.min(cur or 0, goal), goal = goal, done = (cur or 0) >= goal }
-  end
-  return out
-end
-
-Stats.FUN = {
-  { "Flight Student", "Die 10 times by falling", function(who)
-      local c = DSDDB.chars[who] or {}
-      local n = c.falls or 0
-      if n >= 10 then return DSD.L("Done"), true end
-      return DSD.L("%d of %d", n, 10)
-    end },
-  { "Cannon Fodder", "Most deaths this week", function()
-      local b = leader(function(w) return Stats.summary(w, "week").d end)
-      return b and b.who, false, b
-    end },
-  { "Trampled by a Gnome", "Killed by someone 10+ levels below you", function()
-      local last
-      for _, w in ipairs(Stats.people()) do
-        local P = Stats.person(w)
-        if P and P.trampled and (not last or (P.trampled.t or 0) > (last.t or 0)) then last = P.trampled end
-      end
-      return last and last.who, false
-    end },
-}
-
-function Stats.fun(who)
-  local out = {}
-  for _, t in ipairs(Stats.FUN) do
-    local text, done = t[3](who)
-    out[#out + 1] = { title = t[1], desc = t[2], text = text, done = done }
-  end
-  return out
-end
+-- the trophies themselves are in DSD_Trophies.lua (4.1.0)
 
 ----------------------------------------------------------------------------------------------------
 -- Classes: how a character does against each enemy class, all time

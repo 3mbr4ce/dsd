@@ -13,13 +13,11 @@ Options.ABOUT_TEXT = "Hey, I'm 3mbr4ce. Right now I spend most of my time in WoW
   .. "death. It keeps your kills, deaths and assists, shares them with your friends without a guild, and calls out "
   .. "your streaks like an arena announcer.\n\n"
   .. "I build my addons for the way I play and figured some of you might enjoy them too (all of them are on my "
-  .. "CurseForge page). Everything is free to use. If DSD makes your world PvP a little more fun, feel free to "
-  .. "buy me a coffee (link on my Linktree). No obligation at all, I'm glad you're here either way."
+  .. "CurseForge page). Have fun out there, and see you in the world."
 
 Options.LINKS = {
   { "Linktree", "https://linktr.ee/3mbr4ce" },
   { "CurseForge", "https://www.curseforge.com/members/3mbr4ce/projects" },
-  { "Ko-fi", "https://ko-fi.com/T1Y62C3ZJB" },
   { "DSD (GitHub)", "https://github.com/3mbr4ce/dsd" },
 }
 

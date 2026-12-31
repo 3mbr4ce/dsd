@@ -1,5 +1,39 @@
 # Changelog
 
+## 4.1.0 (2026-12-31)
+### Trophies: their own tab, a collection to gather
+* Trophies moved out of the Leaderboard into their own **Trophies** tab, like achievements.
+* Your collection: earned trophies light up with the date you earned them, the rest show how far you are. The top shows your total, for example "5 of 19", and each set's own count.
+* Hover a trophy: what it is for, your number against the goal or the current holder, and what is still missing.
+* Click a trophy: the details, who holds it or has earned it, and a progress bar for every friend.
+* Trophies come in **sets**. The 14 trophies from 4.0 are **Set 1**. New versions add new sets, and new trophies carry a **New** badge until you have seen them. Older sets can still be earned.
+* **Set 2: Winter** (new): Kill Machine (2000 kills), Night Owl (25 kills between midnight and 5 am), Hat Trick (three kills in one chain), Colour Wheel (a red, orange, yellow and green kill in one day), Old Grudge (kill your nemesis 5 times).
+* Each trophy says whether your older fights count (big goals like Kill Machine and Night Owl) or whether it starts at zero (Hat Trick, Colour Wheel and Old Grudge count fights from 1 January 2027 on).
+* Earned trophies stay earned, with their date. What you already had when you install 4.1.0 shows as "Earned before 4.1.0".
+* Cups still move to whoever is best right now, but your collection remembers that you held one.
+* A popup and a chat line when you earn a trophy. It waits until a fight is over, so it never holds up the kill calls. Settings > Popups > Trophy popups switches it off.
+* Your friends' progress comes from the fights they already share, so friends need no update to show up.
+* `/dsd trophies` opens the tab.
+
+### Maximize
+* A new button beside the close button makes the whole window big. Most of the extra room goes to the map; the text grows a little and Home and Fights show more rows.
+* A second click brings back the normal window. DSD remembers the choice.
+
+### Map marks you can hover and click
+* In an opened zone, hover a mark: it grows a little and a tooltip shows who killed whom, class, level, how long ago, points and who helped.
+* Click a mark: the Fights tab opens with every filter off, scrolls to that fight, selects it and lights it up for a moment.
+* The same for assists, deaths and your friends' marks.
+* Fights on the same spot share one mark with a small number. Its tooltip lists them all, and a click lets you pick one.
+* Fights from before 4.0.0 or indoors still have no spot, so they have no mark.
+
+### Fixes
+* The About page in the game's Options no longer asks for a donation, and the Ko-fi link is gone from it (Blizzard's addon rules).
+* Friends: the table no longer runs about 46 pixels past the window while the profile is open.
+* Popups: in the Modern and Blizzard styles, the third line no longer sits on the edge of the box.
+* Settings: rows light up under the mouse again, also while the mouse is on the row's switch or slider.
+* The licence now names every part that comes from Grudgekeeper, including the map pictures and map data.
+* The repository no longer carries an old copy of the tests in tests/tests.
+
 ## 4.0.3 (2026-12-28)
 ### Fixes
 * Sharing: your new fights are sent to a friend even when the game's own friend list wrongly reports that friend as offline. Before, DSD trusted the friend list and sent nothing, while the friend still showed as online in DSD.

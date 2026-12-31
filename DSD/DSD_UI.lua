@@ -63,7 +63,7 @@ end
 -- The window
 ----------------------------------------------------------------------------------------------------
 
-local TABS = { { "home", "Home" }, { "map", "Map" }, { "fights", "Fights" }, { "board", "Leaderboard" }, { "friends", "Friends" } }
+local TABS = { { "home", "Home" }, { "map", "Map" }, { "fights", "Fights" }, { "board", "Leaderboard" }, { "trophies", "Trophies" }, { "friends", "Friends" } }
 UI.TABS = TABS
 
 local function tabButton(parent, text, onClick)
@@ -131,8 +131,8 @@ function UI.create()
   T.paint(function() T.solid(top.bg, "head") T.solid(top.line, "line") end)
   top:EnableMouse(true)
   top:RegisterForDrag("LeftButton")
-  top:SetScript("OnDragStart", function() f:StartMoving() end)
-  top:SetScript("OnDragStop", function() f:StopMovingOrSizing() UI.savePosition() end)
+  top:SetScript("OnDragStart", function() if not Core.S().maximized then f:StartMoving() end end)
+  top:SetScript("OnDragStop", function() f:StopMovingOrSizing() if not Core.S().maximized then UI.savePosition() end end)
   local logo = top:CreateTexture(nil, "ARTWORK")
   logo:SetTexture(UI.MEDIA .. "Logo")
   logo:SetSize(32, 32)
@@ -165,8 +165,15 @@ function UI.create()
   ui.close:SetPoint("RIGHT", -10, 0)
   ui.close.onClick = function() f:Hide() end
   T.tip(ui.close, function() return L("Close"), L("Open again with the minimap button or /dsd.") end)
+  ui.maxBtn = T.maxButton(top, 22)
+  ui.maxBtn:SetPoint("RIGHT", ui.close, "LEFT", -6, 0)
+  ui.maxBtn.onClick = function() UI.setMaximized(not Core.S().maximized) end
+  T.tip(ui.maxBtn, function()
+    if Core.S().maximized then return L("Normal size"), L("Back to the normal window.") end
+    return L("Maximize"), L("A big window: more room for the map, bigger text and more rows everywhere.")
+  end)
   ui.tabs.settings = tabButton(top, "Settings", function() UI.selectTab("settings") end)
-  ui.tabs.settings:SetPoint("RIGHT", ui.close, "LEFT", -8, 0)
+  ui.tabs.settings:SetPoint("RIGHT", ui.maxBtn, "LEFT", -8, 0)
 
   -- the body: the profile on the left, the page beside it
   local body = CreateFrame("Frame", nil, f)
@@ -177,7 +184,7 @@ function UI.create()
   ui.pageArea = CreateFrame("Frame", nil, body)
 
   -- the pages
-  for _, t in ipairs({ "home", "map", "fights", "board", "friends", "settings", "first" }) do
+  for _, t in ipairs({ "home", "map", "fights", "board", "trophies", "friends", "settings", "first" }) do
     local p = CreateFrame("Frame", nil, ui.pageArea)
     p:SetAllPoints()
     p:Hide()
@@ -187,6 +194,7 @@ function UI.create()
   DSD.Map.build(UI.pages.map, UI)
   UI.buildFights(UI.pages.fights)
   UI.buildBoard(UI.pages.board)
+  UI.buildTrophies(UI.pages.trophies)
   UI.buildFriends(UI.pages.friends)
   if DSD.Settings then DSD.Settings.build(UI.pages.settings, UI) end
   UI.buildFirst(UI.pages.first)
@@ -241,7 +249,7 @@ function UI.selectTab(name)
   if ui.first then return end
   T.closeMenu()
   UI.activeTab = name
-  if name ~= "home" and name ~= "friends" then ui.prof = nil end
+  if name ~= "home" and name ~= "friends" and name ~= "trophies" then ui.prof = nil end
   for key, p in pairs(UI.pages) do p:SetShown(key == name) end
   UI.layout()
   UI.refresh()
@@ -259,14 +267,85 @@ function UI.show(v)
   end
 end
 
+-- the tab labels; Trophies shows how many trophies are new to you
+function UI.refreshTabs()
+  if not ui.tabs then return end
+  for _, t in ipairs(TABS) do
+    local label = L(t[2])
+    if t[1] == "trophies" and DSD.Trophies then
+      local n = DSD.Trophies.newCount()
+      if n > 0 then label = label .. " " .. T.color(L("+%d new", n), "gold") end
+    end
+    ui.tabs[t[1]]:SetLabel(label)
+  end
+  ui.tabs.settings:SetLabel(L("Settings"))
+end
+
+----------------------------------------------------------------------------------------------------
+-- Maximize: the whole window becomes big (most of the extra room goes to the map, whose box stretches), with a
+-- slightly bigger scale so the text grows too. A second click goes back; DSD remembers the choice.
+----------------------------------------------------------------------------------------------------
+
+UI.NORMAL_W, UI.NORMAL_H = UI.W, UI.H
+UI.MAX_TEXT = 1.12      -- text and parts grow by this much in the big window
+
+function UI.baseScale()
+  return math.max(0.6, math.min(1.5, (Core.S().uiScale or 100) / 100))
+end
+
+-- the big window's scale and size, in the window's own units, fitted to the screen
+function UI.maxGeometry()
+  local base = UI.baseScale()
+  local sw, sh = UIParent:GetWidth() or 0, UIParent:GetHeight() or 0
+  if sw < 400 or sh < 300 then sw, sh = 1920, 1080 end
+  local fitW, fitH = sw * 0.96, sh * 0.92
+  local sc = base * UI.MAX_TEXT
+  -- never bigger than the screen at the normal size
+  sc = math.min(sc, fitW / UI.NORMAL_W, fitH / UI.NORMAL_H)
+  sc = math.max(sc, math.min(base, fitW / UI.NORMAL_W, fitH / UI.NORMAL_H))
+  local w = math.max(UI.NORMAL_W, math.floor(fitW / sc))
+  local h = math.max(UI.NORMAL_H, math.floor(fitH / sc))
+  return sc, w, h
+end
+
+function UI.applySize()
+  local f = ui.frame
+  if not f then return end
+  local s = Core.S()
+  if s.maximized then
+    local sc, w, h = UI.maxGeometry()
+    UI.W, UI.H = w, h
+    f:SetScale(sc)
+    f:SetSize(w, h)
+    f:ClearAllPoints()
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+  else
+    UI.W, UI.H = UI.NORMAL_W, UI.NORMAL_H
+    f:SetScale(UI.baseScale())
+    f:SetSize(UI.W, UI.H)
+    f:ClearAllPoints()
+    local pos = s.pos
+    if type(pos) == "table" and pos.p then f:SetPoint(pos.p, UIParent, pos.rp or pos.p, pos.x or 0, pos.y or 0)
+    else f:SetPoint("CENTER", UIParent, "CENTER", 0, 40) end
+  end
+  if ui.maxBtn then ui.maxBtn:SetMax(s.maximized and true or false) end
+end
+
+function UI.setMaximized(on)
+  Core.S().maximized = on and true or false
+  T.closeMenu()
+  UI.applySize()
+  UI.layout()
+  UI.refresh()
+end
+
 local refreshing = false
 function UI.refresh()
   if not ui.frame or not ui.frame:IsShown() or refreshing then return end
   refreshing = true
   local ok, err = pcall(function()
     for _, b in ipairs({ ui.profBtn }) do b:SetLabel(L("Profile")) end
-    for _, t in ipairs(TABS) do ui.tabs[t[1]]:SetLabel(L(t[2])) end
-    ui.tabs.settings:SetLabel(L("Settings"))
+    UI.refreshTabs()
     if UI.sideShown() then UI.refreshSide() end
     local p = UI.pages[ui.first and "first" or UI.activeTab]
     if p and p.Refresh then p:Refresh() end
@@ -278,7 +357,7 @@ end
 function UI.applySettings()
   local s = Core.S()
   T.setLook(s.look or "modern")
-  if ui.frame then ui.frame:SetScale(math.max(0.6, math.min(1.5, (s.uiScale or 100) / 100))) end
+  if ui.frame then UI.applySize() end
   UI.applyMinimap()
   UI.refresh()
 end
@@ -469,7 +548,22 @@ local function fightRow(parent, w)
   r.line:SetColorTexture(1, 1, 1, 0.045)
   r.hl = T.hover(r)
   r.hl:SetAllPoints()
-  
+  -- a short gold glow on a fight opened from the map
+  r.flash = r:CreateTexture(nil, "BACKGROUND", nil, 2)
+  r.flash:SetAllPoints()
+  r.flash:Hide()
+  function r:Flash()
+    local c = T.C("gold")
+    self.flash:SetColorTexture(c[1], c[2], c[3], 0.35)
+    self.flash:Show()
+    self.flashLeft = 1.6
+    self:SetScript("OnUpdate", function(me, el)
+      me.flashLeft = me.flashLeft - (el or 0)
+      if me.flashLeft <= 0 then me.flash:Hide() me:SetScript("OnUpdate", nil) return end
+      me.flash:SetAlpha(math.min(1, me.flashLeft / 0.8))
+    end)
+  end
+
   function r:SetFight(rec, selected)
     self.rec = rec
     local kind = rec.kind == "K" and "kill" or rec.kind == "A" and "assist" or "death"
@@ -550,7 +644,8 @@ function UI.buildHome(page)
   page.lh = T.text(page, 13.5, "gold")
   page.hh = T.text(page, 13.5, "gold")
   page.lrows, page.hrows = {}, {}
-  for i = 1, 3 do
+  function page:EnsureRows(count)
+  for i = #self.lrows + 1, count do
     local r = fightRow(page)
     r:SetScript("OnClick", function(self) UI.openFight(self.rec) end)
     page.lrows[i] = r
@@ -564,6 +659,8 @@ function UI.buildHome(page)
     h.line:SetColorTexture(1, 1, 1, 0.045)
     page.hrows[i] = h
   end
+  end
+  page:EnsureRows(3)
   page.none = T.text(page, 12, "dim")
   page.hnone = T.text(page, 12, "dim")
 
@@ -592,20 +689,33 @@ function UI.buildHome(page)
   page.foot = T.text(page, 12, "dim")
   page.foot:SetPoint("BOTTOMLEFT", 14, 14)
 
+  -- how many rows fit: 5 friends and 3 fights normally, more in the big window
+  function page:RowCounts()
+    if not Core.S().maximized then return 5, 3 end
+    local extra = math.max(0, UI.H - UI.NORMAL_H)
+    local fr = 5 + math.floor(extra * 0.4 / 25)
+    local lr = math.floor((UI.H - UI.TOP_H - 1 - 12 - 330 - (fr - 5) * 25) / 25)
+    return fr, math.max(3, lr)
+  end
+
   function page:Layout()
     local w = UI.pageWidth()
     local colW = (w - 28 - 18) / 2
+    local fr, lr = self:RowCounts()
+    self.nFriends, self.nRows = fr, lr
+    self:EnsureRows(lr)
+    local y0 = 310 + (fr - 5) * 25
     self.lh:ClearAllPoints()
-    self.lh:SetPoint("TOPLEFT", self, "TOPLEFT", 14, -310)
+    self.lh:SetPoint("TOPLEFT", self, "TOPLEFT", 14, -y0)
     self.hh:ClearAllPoints()
-    self.hh:SetPoint("TOPLEFT", self, "TOPLEFT", 14 + colW + 18, -310)
-    for i = 1, 3 do
+    self.hh:SetPoint("TOPLEFT", self, "TOPLEFT", 14 + colW + 18, -y0)
+    for i = 1, #self.lrows do
       local r, h = self.lrows[i], self.hrows[i]
       r:ClearAllPoints()
-      r:SetPoint("TOPLEFT", self, "TOPLEFT", 14, -330 - (i - 1) * 25)
+      r:SetPoint("TOPLEFT", self, "TOPLEFT", 14, -(y0 + 20) - (i - 1) * 25)
       r:SetWidth(colW)
       h:ClearAllPoints()
-      h:SetPoint("TOPLEFT", self, "TOPLEFT", 14 + colW + 18, -330 - (i - 1) * 25)
+      h:SetPoint("TOPLEFT", self, "TOPLEFT", 14 + colW + 18, -(y0 + 20) - (i - 1) * 25)
       h:SetWidth(colW)
     end
     self.none:ClearAllPoints() self.none:SetPoint("TOPLEFT", self.lrows[1], "TOPLEFT", 8, -6)
@@ -628,7 +738,7 @@ function UI.buildHome(page)
     if self.period == 1 then self.tiles:Set(sum.k, sum.d, sum.a, Core.myStreak())
     else self.tiles:Set(sum.k, sum.d, sum.a, sum.best, true) end
     for _, x in ipairs({ self.fh, self.fhint, self.add, self.scroll, self.lh, self.hh, self.none, self.hnone }) do x:SetShown(not empty) end
-    for i = 1, 3 do self.lrows[i]:SetShown(false) self.hrows[i]:SetShown(false) end
+    for i = 1, #self.lrows do self.lrows[i]:SetShown(false) self.hrows[i]:SetShown(false) end
     self.steps:SetShown(empty)
     self.seg:SetShown(not empty)
     self.foot:SetShown(empty)
@@ -679,18 +789,18 @@ function UI.buildHome(page)
     end
     local n = self.table:SetData(data)
     self.scroll.child:SetHeight(self.table:GetHeight())
-    self.scroll:SetHeight(math.min(22 + 5 * 25, 22 + n * 25))
+    self.scroll:SetHeight(math.min(22 + self.nFriends * 25, 22 + n * 25))
     self.scroll:Update()
     -- latest fights
     self.lh:SetText(L("Your latest fights"))
     local recs = UI.myFights()
-    for i = 1, 3 do
+    for i = 1, self.nRows do
       if recs[i] then self.lrows[i]:SetFight(recs[i]) self.lrows[i]:Show() end
     end
     -- highlights
     self.hh:SetText(L("Highlights"))
     local hl = Stats.highlights(period)
-    for i = 1, 3 do
+    for i = 1, self.nRows do
       local h, x = self.hrows[i], hl[i]
       if x then
         h.k:SetText(L(x[1]))
@@ -847,7 +957,14 @@ function UI.buildFights(page)
       end
       return true
     end)
-    while #recs > 400 do table.remove(recs) end
+    -- at most 400 rows, but never fewer than it takes to reach the selected fight (opened from the map, say)
+    local keep = 400
+    local selId = self.focus or (self.sel and self.sel.id)
+    if selId then
+      for i, r in ipairs(recs) do if r.id == selId then keep = math.max(keep, i) break end end
+    end
+    while #recs > keep do table.remove(recs) end
+    local focusY
     local child = self.list.child
     local y, n, h, lastDay = 0, 0, 0, nil
     for _, r in ipairs(recs) do
@@ -875,12 +992,21 @@ function UI.buildFights(page)
       row:SetPoint("RIGHT", child, "RIGHT", -6, 0)
       row:SetFight(r, self.sel and self.sel.id == r.id)
       row:Show()
+      if self.focus and r.id == self.focus then focusY = y row:Flash() end
       y = y + 25
     end
     for i = n + 1, #self.rows do self.rows[i]:Hide() end
     for i = h + 1, #self.heads do self.heads[i]:Hide() end
     child:SetHeight(math.max(1, y))
     self.list:Update()
+    if focusY then
+      -- the opened fight in the middle of the list
+      local h = self.list:GetHeight() or 300
+      local max = math.max(0, y - h)
+      self.list:SetVerticalScroll(math.max(0, math.min(max, focusY - h / 2 + 12)))
+      self.list:Update()
+    end
+    self.focus = nil
     self.empty:SetShown(n == 0)
     self.empty:SetText((q ~= "" or want) and L("Nothing found. Try another name or filter.") or L("No fights yet"))
     if self.sel and not DSDDB.records[self.sel.id] then self.sel = nil end
@@ -889,22 +1015,26 @@ function UI.buildFights(page)
   end
 end
 
--- open a fight on the Fights tab
+-- open a fight on the Fights tab: every filter off, the list scrolled to it, the fight selected and lit up
 function UI.openFight(r)
+  if not r then return end
+  local p = UI.pages.fights
+  p.filter, p.who, p.query = 1, "all", ""
+  p.sel, p.focus = r, r.id
+  if p.search:GetText() ~= "" then p.search:SetText("") end
   UI.selectTab("fights")
-  UI.pages.fights.sel = r
-  UI.pages.fights:Refresh()
+  if p.focus then p:Refresh() end     -- not done by selectTab (the window is closed)
 end
 
 ----------------------------------------------------------------------------------------------------
--- Leaderboard: This week | Trophies | Classes
+-- Leaderboard: This week | All time | Classes (the trophies have their own tab since 4.1.0)
 ----------------------------------------------------------------------------------------------------
 
 function UI.buildBoard(page)
   page.view = 1
   page.title, page.desc = T.heading(page)
   page.title:SetPoint("TOPLEFT", 14, -12)
-  page.seg = T.seg(page, { "This week", "All time", "Trophies", "Classes" }, function(i) page.view = i page:Refresh() end)
+  page.seg = T.seg(page, { "This week", "All time", "Classes" }, function(i) page.view = i page:Refresh() end)
   page.seg:SetPoint("TOPRIGHT", -14, -14)
 
   -- This week
@@ -928,7 +1058,7 @@ function UI.buildBoard(page)
   end
   wk.bh = T.text(wk, 13.5, "gold")
   wk.all = T.button(wk, "", nil, 20, "quiet")
-  wk.all.onClick = function() page.view = 3 page:Refresh() end
+  wk.all.onClick = function() UI.selectTab("trophies") end
   wk.tiles = {}
   for i = 1, 4 do
     local c = T.card(wk)
@@ -945,34 +1075,6 @@ function UI.buildBoard(page)
     c.t = T.text(c, 12.5, "ink") c.t:SetPoint("TOPLEFT", c.h, "BOTTOMLEFT", 0, -5) c.t:SetPoint("RIGHT", -10, 0)
     c.bar = T.bar(c, 5, "gold") c.bar:SetPoint("TOPLEFT", c.t, "BOTTOMLEFT", 0, -6) c.bar:SetPoint("RIGHT", -10, 0)
     c.d = T.text(c, 12, "dim") c.d:SetPoint("BOTTOMLEFT", 10, 8)
-  end
-
-  -- Trophies
-  local tr = CreateFrame("Frame", nil, page)
-  page.troph = tr
-  tr:SetPoint("TOPLEFT", 14, -54) tr:SetPoint("BOTTOMRIGHT", -14, 12)
-  tr.cols = {}
-  for i = 1, 3 do
-    local col = CreateFrame("Frame", nil, tr)
-    col.h = T.text(col, 13.5, "gold") col.h:SetPoint("TOPLEFT", 0, 0)
-    col.d = T.text(col, 11.5, "dim") col.d:SetPoint("TOPLEFT", col.h, "BOTTOMLEFT", 0, -2)
-    col.cards = {}
-    tr.cols[i] = col
-  end
-  local function cupCard(col, n)
-    local c = col.cards[n]
-    if c then return c end
-    c = T.card(col)
-    c:SetHeight(50)
-    c:SetPoint("TOPLEFT", col, "TOPLEFT", 0, -36 - (n - 1) * 55)
-    c:SetPoint("RIGHT", col, "RIGHT", 0, 0)
-    c.t = T.text(c, 12.5, "ink") c.t:SetPoint("TOPLEFT", 9, -6)
-    c.r = T.text(c, 11.5, "ink", "RIGHT") c.r:SetPoint("TOPRIGHT", -9, -6)
-    c.d = T.text(c, 11.5, "dim") c.d:SetPoint("TOPLEFT", c.t, "BOTTOMLEFT", 0, -2)
-    c.x = T.text(c, 11.5, "ink") c.x:SetPoint("TOPLEFT", c.d, "BOTTOMLEFT", 0, -2)
-    c.bar = T.bar(c, 4, "gold") c.bar:SetPoint("BOTTOMLEFT", 9, 6) c.bar:SetPoint("BOTTOMRIGHT", -9, 6)
-    col.cards[n] = c
-    return c
   end
 
   -- All time: everyone by total points, with K / D / A and best streak
@@ -1003,14 +1105,13 @@ function UI.buildBoard(page)
 
   function page:Refresh()
     local w = UI.pageWidth() - 28
-    self.seg:SetLabels({ L("This week"), L("All time"), L("Trophies"), L("Classes") })
+    self.seg:SetLabels({ L("This week"), L("All time"), L("Classes") })
     self.seg:Set(self.view)
     self.seg:ClearAllPoints() self.seg:SetPoint("TOPRIGHT", self, "TOPRIGHT", -14, -14)
     self.title:SetText(L("Leaderboard"))
     self.week:SetShown(self.view == 1)
     self.allTime:SetShown(self.view == 2)
-    self.troph:SetShown(self.view == 3)
-    self.classes:SetShown(self.view == 4)
+    self.classes:SetShown(self.view == 3)
     self.cnone:SetShown(false)
     local S = Core.S()
     if self.view == 1 then
@@ -1098,46 +1199,6 @@ function UI.buildBoard(page)
       self.allTime:SetData(data)
       self.cnone:SetShown(#data == 0)
       self.cnone:SetText(L("No fights yet"))
-    elseif self.view == 3 then
-      self.desc:SetText(L("Cups to fight over and goals to reach."))
-      local cw = (w - 2 * 12) / 3
-      local heads = { { "Cups", "One holder, until a friend does better" }, { "Forever", "Yours once you reach the goal" },
-        { "Just for fun", "Not everybody wants these" } }
-      for i, col in ipairs(tr.cols) do
-        col:ClearAllPoints()
-        col:SetPoint("TOPLEFT", tr, "TOPLEFT", (i - 1) * (cw + 12), 0)
-        col:SetSize(cw, 420)
-        col.h:SetText(L(heads[i][1])) col.d:SetText(L(heads[i][2]))
-      end
-      local who = UI.profileName()
-      for n, cup in ipairs(Stats.cups()) do
-        local c = cupCard(tr.cols[1], n)
-        c.t:SetText(L(cup.title)) c.d:SetText(L(cup.desc))
-        if cup.holder then
-          c.x:SetText(T.classText(cup.holder.who, classOf(cup.holder.who)))
-          c.r:SetText(Stats.ptsText(cup.holder.v))
-        else c.x:SetText(T.color(L("Nobody yet"), "dim")) c.r:SetText("") end
-        c.bar:Hide()
-        T.setBorder(c, "line")
-      end
-      for n, t in ipairs(Stats.forever(who)) do
-        local c = cupCard(tr.cols[2], n)
-        c.t:SetText(L(t.title)) c.d:SetText(L(t.desc)) c.x:SetText("")
-        c.r:SetText(t.done and L("Done") or L("%d of %d", t.cur, t.goal))
-        c.bar:Set(t.cur / t.goal) c.bar:Show()
-        T.setBorder(c, t.done and "gold" or "line")
-        T.setColor(c.t, t.done and "gold" or "ink")
-      end
-      for n, t in ipairs(Stats.fun(who)) do
-        local c = cupCard(tr.cols[3], n)
-        c.t:SetText(L(t.title)) c.d:SetText(L(t.desc))
-        local text = t.text
-        if text and DSDDB.chars[text] then text = T.classText(text, classOf(text)) end
-        c.x:SetText(text or T.color(L("Nobody yet"), "dim"))
-        c.r:SetText("")
-        c.bar:Hide()
-        T.setBorder(c, t.done and "gold" or "line")
-      end
     else
       self.desc:SetText(L("How you do against each enemy class, all time."))
       local who = UI.profileName()
@@ -1231,7 +1292,13 @@ function UI.buildFriends(page)
     self.input:SetHint(L("Name of your friend, for example Kira Stonewell"))
     self.addBtn:SetLabel(L("Add friend"))
     self.help.t:SetText(T.color(L("A friend shows no kills?"), "gold") .. " " .. L("Both of you need DSD, and both need to add each other."))
-    self.table.cols[1].width = math.max(150, w - (70 + 120 + 140 + 110 + 130))
+    -- the fixed columns shrink when the profile is open, so the table never runs past the window
+    local FIXED = { 70, 120, 140, 110, 130 }
+    local sum = 0
+    for _, v in ipairs(FIXED) do sum = sum + v end
+    local k = math.min(1, (w - 150) / sum)
+    for i, v in ipairs(FIXED) do self.table.cols[i + 1].width = math.floor(v * k) end
+    self.table.cols[1].width = math.max(150, w - math.floor(sum * k))
     local me = Core.me()
     local prof = UI.profileName()
     local data = {}

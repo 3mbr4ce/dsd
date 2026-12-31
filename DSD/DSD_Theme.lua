@@ -228,6 +228,49 @@ function T.closeButton(parent, size)
   return b
 end
 
+-- a maximize button beside the close button: a square (maximize) or two squares (back to normal)
+function T.maxButton(parent, size)
+  size = size or 22
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(size, size)
+  b.bg = b:CreateTexture(nil, "BACKGROUND")
+  b.bg:SetAllPoints()
+  T.border(b, "btnE")
+  b.hl = T.hover(b)
+  b.hl:SetAllPoints()
+  b.hl:SetColorTexture(1, 1, 1, 0.15)
+  -- a square outline from four lines
+  local function square(dx, dy, w, layer)
+    local q = { }
+    for i = 1, 4 do q[i] = b:CreateTexture(nil, layer or "ARTWORK") end
+    function q.place(x, y, s)
+      q[1]:ClearAllPoints() q[1]:SetPoint("TOPLEFT", b, "CENTER", x, y) q[1]:SetSize(s, 2)               -- top (thick, like a title bar)
+      q[2]:ClearAllPoints() q[2]:SetPoint("TOPLEFT", b, "CENTER", x, y - s + 1) q[2]:SetSize(s, 1)       -- bottom
+      q[3]:ClearAllPoints() q[3]:SetPoint("TOPLEFT", b, "CENTER", x, y) q[3]:SetSize(1, s)               -- left
+      q[4]:ClearAllPoints() q[4]:SetPoint("TOPLEFT", b, "CENTER", x + s - 1, y) q[4]:SetSize(1, s)       -- right
+    end
+    function q.show(on) for i = 1, 4 do q[i]:SetShown(on) end end
+    q.place(dx, dy, w)
+    return q
+  end
+  b.big = square(-5, 5, 10)
+  b.back = square(-2, 5, 7)
+  b.front = square(-5, 2, 7, "OVERLAY")
+  function b:SetMax(on)
+    self.isMax = on
+    self.big.show(not on)
+    self.back.show(on)
+    self.front.show(on)
+  end
+  T.paint(function()
+    solid(b.bg, "btn")
+    for _, q in ipairs({ b.big, b.back, b.front }) do for i = 1, 4 do solid(q[i], "ink") end end
+  end)
+  b:SetMax(false)
+  b:SetScript("OnClick", function(self) if self.onClick then self.onClick(self) end end)
+  return b
+end
+
 ----------------------------------------------------------------------------------------------------
 -- Segment switch: [Today | Week | Month | All time]
 ----------------------------------------------------------------------------------------------------
@@ -888,8 +931,9 @@ function T.card(parent) return T.box(parent, "card", "line") end
 function T.settingRow(parent, w, title, desc, control, h)
   local r = CreateFrame("Frame", nil, parent)
   r:SetSize(w, h or 44)
-  r.hl = r:CreateTexture(nil, "BACKGROUND")
+  r.hl = r:CreateTexture(nil, "BACKGROUND", nil, 1)
   r.hl:SetAllPoints()
+  r.hl:SetColorTexture(1, 1, 1, 0.05)
   r.hl:Hide()
   r.line = r:CreateTexture(nil, "BORDER")
   r.line:SetHeight(1)
@@ -909,8 +953,14 @@ function T.settingRow(parent, w, title, desc, control, h)
     r.control = control
   end
   r:EnableMouse(true)
-  r:SetScript("OnEnter", function(self) self.hl:Show() end)
-  r:SetScript("OnLeave", function(self) self.hl:Hide() end)
-  
+  -- the light stays on while the mouse is on the row's own control too
+  local function on() r.hl:Show() end
+  local function off() if not (r.IsMouseOver and r:IsMouseOver()) then r.hl:Hide() end end
+  r:SetScript("OnEnter", on)
+  r:SetScript("OnLeave", off)
+  if control and control.HookScript then
+    control:HookScript("OnEnter", on)
+    control:HookScript("OnLeave", off)
+  end
   return r
 end

@@ -489,7 +489,7 @@ do
   check("zone balance", z and z.k >= 1, z and z.k)
   check("someone holds Hillsbrad", St.holders("all")[1424] ~= nil)
   check("week board", St.weekBoard()[1] ~= nil)
-  check("trophies list", #St.cups() >= 5 and #St.forever("Ember Brace") >= 6 and #St.fun("Ember Brace") >= 3)
+  check("trophies list", #a.Trophies.LIST >= 19 and a.Trophies.count("Ember Brace").total == #a.Trophies.LIST)
   check("classes", St.classes("Ember Brace")[1] ~= nil)
   -- a fall: no death, streak goes on, the gravity call
   local stBefore, dBefore = a.Core.run.streak, St.summary("Ember Brace", "all").d
@@ -700,11 +700,148 @@ do
     x = x + c._w
   end
   check("table: columns line up and fit their titles", okCols)
-  for i = 1, 4 do e.UI.pages.board.seg.buttons[i]:Click() end
+  for i = 1, 3 do e.UI.pages.board.seg.buttons[i]:Click() end
   e.UI.openFight(recs[o2])
   a.UI.selectTab("home")
   local row1 = a.UI.pages.home.table.rows[1]
   check("home: streak column", row1 and row1.data.cells.st ~= nil and a.UI.ui.side.streak.v:GetText() ~= nil)
+end
+
+-- 4.1.0: trophies tab, earned dates, sets, maximize, map marks, small fixes
+do
+  local Tr = a.Trophies
+  local d = Tr.db()
+  check("trophies: set 1 is not new, set 2 is", not Tr.isNew(Tr.BY_ID.king) and Tr.isNew(Tr.BY_ID.hattrick))
+  d.ready, d.earned = nil, {}     -- as on the first login with 4.1.0
+  Tr.check(true)
+  check("trophies: first scan dates old ones 'before'", d.ready == true)
+  local anyOld = false
+  for _, v in pairs(d.earned["Ember Brace"] or {}) do if v == 0 then anyOld = true end end
+  check("trophies: something earned before 4.1.0", anyOld)
+  -- a new goal reached after the first scan gets today's date and waits for a quiet moment to pop up
+  d.earned["Ember Brace"].revenge = nil
+  local P = a.Stats.person("Ember Brace")
+  local oldRev = P.revenge
+  P.revenge = 1
+  local fresh = Tr.check(true)
+  local got = false
+  for _, t in ipairs(fresh) do if t.id == "revenge" then got = true end end
+  check("trophies: newly earned has a date", got and (d.earned["Ember Brace"].revenge or 0) > 0)
+  P.revenge = oldRev
+  a.Core.run.lastKillAt = nil
+  Tr.waiting = { Tr.BY_ID.revenge }
+  Tr.flush()
+  local seenPop = false
+  for _ = 1, 40 do M.advance(0.1) if A.DSDPopup and A.DSDPopup:IsShown() and A.DSDPopup.title:GetText() == "Trophy earned!" then seenPop = true break end end
+  check("trophies: popup when earned", seenPop)
+  M.advance(10)
+  check("trophies: earned stays earned", Tr.state(Tr.BY_ID.revenge, "Ember Brace").have == true)
+  -- cups remember who held them
+  local h = Tr.holder(Tr.BY_ID.teamplayer)
+  check("trophies: cup holder remembered", h and d.held.teamplayer and d.held.teamplayer[h.who] ~= nil)
+  -- a fresh trophy ignores fights from before its set
+  local from = Tr.SET2_FROM
+  Tr.SET2_FROM = 0
+  local withOld = Tr.state(Tr.BY_ID.hattrick, "Ember Brace").cur
+  Tr.SET2_FROM = A.time() + 86400
+  check("trophies: fresh trophy starts at zero", Tr.state(Tr.BY_ID.hattrick, "Ember Brace").cur == 0 and withOld > 0, withOld)
+  Tr.SET2_FROM = from
+  check("trophies: missing text", Tr.missing(Tr.BY_ID.thousand, "Ember Brace"):find("more to go", 1, true) ~= nil)
+  check("trophies: cup text", type(Tr.missing(Tr.BY_ID.king, "Kara Stone")) == "string")
+  -- the tab
+  a.UI.selectTab("trophies")
+  local tp = a.UI.pages.trophies
+  check("trophies tab open", tp:IsShown() and a.UI.activeTab == "trophies")
+  local shown = 0
+  for _, c in ipairs(tp.cards) do if c:IsShown() then shown = shown + 1 end end
+  check("trophies tab: every card", shown == #Tr.LIST, shown)
+  check("trophies tab: total", tp.top.t:GetText():find(tostring(#Tr.LIST), 1, true) ~= nil, tp.top.t:GetText())
+  local c1 = tp.cards[1]
+  local tt, tx = c1.tipTitle(c1)
+  check("trophies tab: card tooltip", tt == "King of the week" and tx:find("Yours", 1, true) ~= nil, tx)
+  tp.cards[6]:Click()
+  check("trophies tab: detail", tp.sel == tp.cards[6].trophy.id and tp.detail.rows[1]:IsShown() and tp.detail.rows[2]:IsShown())
+  tp.seg.buttons[3]:Click()
+  local s2 = 0
+  for _, c in ipairs(tp.cards) do if c:IsShown() then s2 = s2 + 1 end end
+  check("trophies tab: one set", s2 == 5, s2)
+  tp.seg.buttons[1]:Click()
+  check("trophies tab label says new", a.UI.ui.tabs.trophies.label:GetText():find("new", 1, true) ~= nil)
+  Tr.markSeen() a.UI.refreshTabs()
+  check("trophies: seen, no longer new", Tr.newCount() == 0 and a.UI.ui.tabs.trophies.label:GetText() == "Trophies")
+  A.SlashCmdList.DSD("trophies")
+  check("/dsd trophies", a.UI.activeTab == "trophies")
+  -- maximize
+  A.UIParent:SetSize(1920, 1080)
+  a.UI.ui.maxBtn:Click()
+  check("maximize: big window", A.DSDDB.settings.maximized == true and a.UI.W > 900 and a.UI.ui.frame:GetWidth() == a.UI.W, a.UI.W)
+  a.UI.selectTab("home")
+  check("maximize: more rows on Home", a.UI.pages.home.nRows > 3 and a.UI.pages.home.nFriends > 5, a.UI.pages.home.nRows)
+  a.UI.ui.maxBtn:Click()
+  check("maximize: back to normal", A.DSDDB.settings.maximized == false and a.UI.W == 900 and a.UI.ui.frame:GetWidth() == 900)
+  -- map marks: hover and click
+  local mp = a.UI.pages.map
+  a.UI.selectTab("map")
+  mp:OpenZone(1424, 4)
+  mp:Refresh()
+  local mk
+  for _, m in ipairs(mp.marks) do if m:IsShown() then mk = m break end end
+  check("map: a mark you can click", mk ~= nil and mk.recs and #mk.recs >= 1)
+  if mk then
+    mk:GetScript("OnEnter")(mk)
+    mk:GetScript("OnLeave")(mk)
+    local r = mk.recs[1]
+    if #mk.recs == 1 then
+      mk:Click()
+      check("map: click opens the fight", a.UI.activeTab == "fights" and a.UI.pages.fights.sel == r)
+    else
+      mk:Click()
+      check("map: overlapping marks open a picker", mp.picker:IsShown())
+      mp.picker.rows[1]:Click()
+      check("map: picker opens the fight", a.UI.activeTab == "fights" and a.UI.pages.fights.sel == mk.recs[1])
+    end
+  end
+  -- two fights on one spot share one mark
+  a.UI.selectTab("map")
+  local mine = nil
+  for _, r in pairs(A.DSDDB.records) do if r.m == 1424 and r.who == "Ember Brace" then mine = r break end end
+  local twin = {}
+  for k, v in pairs(mine) do twin[k] = v end
+  twin.id = "Ember Brace-twin" twin.t = mine.t + 1
+  A.DSDDB.records[twin.id] = twin
+  a.Stats.invalidate()
+  mp:OpenZone(1424, 4) mp:Refresh()
+  local shared
+  for _, m in ipairs(mp.marks) do
+    if m:IsShown() then for _, r in ipairs(m.recs) do if r.id == twin.id then shared = m end end end
+  end
+  check("map: fights on one spot share a mark", shared and #shared.recs >= 2)
+  if shared then
+    shared:Click()
+    check("map: picker", mp.picker:IsShown())
+    mp.picker.rows[1]:Click()
+    check("map: picker opens the fight", a.UI.activeTab == "fights" and a.UI.pages.fights.sel == shared.recs[1])
+  end
+  A.DSDDB.records[twin.id] = nil
+  a.Stats.invalidate()
+  mp.state.zone = nil
+  -- small fixes
+  a.UI.selectTab("friends")
+  a.UI.showProfile("Kara Stone")
+  local ft = a.UI.pages.friends.table
+  local sum = 0
+  for _, c in ipairs(ft.cols) do sum = sum + (c.width or 0) end
+  check("friends table fits with the profile open", sum <= a.UI.pageWidth() - 28, sum .. " > " .. (a.UI.pageWidth() - 28))
+  check("about page asks for no donation", not a.Options.ABOUT_TEXT:find("coffee", 1, true))
+  local kofi = false
+  for _, l in ipairs(a.Options.LINKS) do if l[2]:find("ko-fi", 1, true) then kofi = true end end
+  check("no Ko-fi link in the game", not kofi)
+  A.DSDDB.settings.lang = "de"
+  check("German about text", a.L(a.Options.ABOUT_TEXT):find("CurseForge-Seite", 1, true) ~= nil)
+  a.UI.selectTab("trophies")
+  check("German trophies tab", a.UI.pages.trophies.title:GetText() == "Trophäen" and a.UI.ui.tabs.trophies.label:GetText() == "Trophäen")
+  A.DSDDB.settings.lang = "en"
+  a.UI.refresh()
 end
 
 -- the game's Options > AddOns page

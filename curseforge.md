@@ -19,15 +19,18 @@
 * **Map**: every open-world zone on a honeycomb. **Me** shows where you win (gold), where it is even (brown) and where you lose (red), with your K/D in every zone. **Friends** shows who holds each zone: the most kills and assists, in that friend's own colour. Today, Week, Month or All time.
 ![Map](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd4-map.png)
 
-* **Open a zone** to see the zone's own map with a mark for every fight (circle kill, triangle assist, X death) and who did what there.
+* **Open a zone** to see the zone's own map with a mark for every fight (circle kill, triangle assist, X death) and who did what there. **Hover a mark** for who killed whom, class, level, time, points and helpers, and **click it** to jump to that fight.
 ![One zone](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd4-zone.png)
 
 * **Win-back challenges**: where you lose a lot, DSD gives you a goal. Reach it and hear **"Area liberated!"**
 * **Fights**: every fight by day, yours and your friends', with filters and a search. Click one for the enemy, the players around, what was special about it and **Show on map**.
 ![Fights](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd4-fights.png)
 
-* **Leaderboard**: points this week (new round every Monday), an **All time** ranking, the best of the week, a weekly group challenge and a bounty on the enemy who kills your group most. **Trophies**: cups, forever goals and a few just for fun, like "Trampled by a Gnome". **Classes**: how you do against every enemy class.
+* **Leaderboard**: points this week (new round every Monday), an **All time** ranking, the best of the week, a weekly group challenge and a bounty on the enemy who kills your group most. **Classes**: how you do against every enemy class.
 ![Leaderboard](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd4-leaderboard.png)
+
+* **Trophies**: a collection to gather, like achievements. Cups to take from your friends, goals to reach and a few just for fun, like "Trampled by a Gnome". Earned trophies keep their date, the rest show your progress. Click one to see every friend's progress. New versions bring new sets: **Set 2: Winter** is new in 4.1.0.
+![Trophies](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd4-trophies.png)
 
 * **Points** by the enemy's level colour: red 3, orange 2, yellow 1, green 0.5, grey 0.25. Quick kills multiply: double x1.5, triple x2, four or more x3. Killing your nemesis gives 2 extra.
 * **Announcer**:
@@ -41,7 +44,7 @@
 ![Kill popup](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd4-popup.png)
 
 * **Popups** in three styles (Fire, Modern, Blizzard) with size, duration and position.
-* **Three looks** for the window (Modern, Blizzard, Grudge) and a window size setting.
+* **Three looks** for the window (Modern, Blizzard, Grudge), a window size setting and a **maximize** button for a big window with a big map.
 * **Settings** sorted into pages, with a search. **Show all settings** adds a page for every group of calls.
 * Falling deaths never count, your streak survives a /reload, and battlegrounds can count if you want.
 ![Settings](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd4-settings.png)
@@ -68,7 +71,7 @@ Forever closes the combat log to addons, so DSD uses what the game still gives: 
 
 * `/dsd` opens or closes DSD
 * `/dsd add First Last` / `/dsd remove First Last`
-* `/dsd home`, `/dsd map`, `/dsd fights`, `/dsd board`, `/dsd friends`, `/dsd settings`
+* `/dsd home`, `/dsd map`, `/dsd fights`, `/dsd board`, `/dsd trophies`, `/dsd friends`, `/dsd settings`
 * `/dsd add-fight` adds a fight by hand
 * `/dsd sync` asks every friend for what you missed
 * `/dsd status` shows how sharing with each friend is doing
