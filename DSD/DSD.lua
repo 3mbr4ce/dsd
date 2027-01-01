@@ -2,7 +2,8 @@
 -- World PvP tracker for WoW: Forever (Interface 16001): your kills, deaths and assists out in the world, a
 -- DotA-style announcer with popups, a hex map of your zones (after Grudgekeeper's War Map, MIT), points, trophies
 -- and a weekly leaderboard with your friends, shared over hidden addon whispers. /dsd
--- Files: DSD_Locale (English / German), DSD_Theme (looks and parts), DSD_Core (data, detection, streaks),
+-- Files: DSD_Locale (English / German), Suite (texts shared by the WASD AddOn Suite),
+--        DSD_Theme (looks and parts), DSD_Core (data, detection, streaks),
 --        DSD_HexData + DSD_ZoneArt (Grudgekeeper's map data), DSD_Stats (points, zones), DSD_Trophies (the collection), DSD_Sync (friends),
 --        DSD_Announce (popups, sounds), DSD_Demo (sample data), DSD_Map, DSD_Settings, DSD_UI and DSD_TrophyTab (the window),
 --        DSD_Options (the game's Options > AddOns page), this file (start, slash commands).
@@ -53,7 +54,7 @@ SlashCmdList.DSD = function(msg)
     DSD.Sync.forceAll() UI.say(L("Asking your friends for their kills and stats."))
   elseif cmd == "status" then
     for _, line in ipairs(DSD.Sync.status()) do UI.say(line) end
-  elseif cmd == "about" then DSD.Options.open()
+  elseif cmd == "about" then UI.show(true) DSD.Settings.open("about")
   elseif cmd == "test" then Announce.testNext()
   elseif cmd == "sounds" then Announce.testAll()
   elseif cmd == "files" then

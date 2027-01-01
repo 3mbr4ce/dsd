@@ -15,7 +15,7 @@ local ADDON, DSD = ...
 local Core = {}
 DSD.Core = Core
 
-DSD.VERSION = "4.1.0"
+DSD.VERSION = "5.0.0"
 DSD.TAGLINE = "Deal Some Death"
 
 ----------------------------------------------------------------------------------------------------
@@ -98,7 +98,8 @@ function Core.firstName(name) return name and name:match("^[^ ]+") or name end
 ----------------------------------------------------------------------------------------------------
 
 Core.DEFAULTS = {
-  lang = "en",              -- en | de: every text in DSD (the voices stay English)
+  -- en | de: every text in DSD (the voices stay English); a first start follows the game's language
+  lang = (GetLocale and GetLocale() == "deDE") and "de" or "en",
   look = "modern",          -- the window: modern | blizzard | grudge
   uiScale = 100,            -- window size in percent
   countBG = false,          -- also count fights in battlegrounds

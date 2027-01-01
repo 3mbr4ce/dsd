@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.0.0 (2027-01-01)
+**Welcome to the WASD AddOn Suite.** AWA, DSD, DWD and WSW now belong together: same look, same version number, and an update every second Saturday.
+
+### New
+* DSD is now part of the WASD AddOn Suite by 3mbr4ce.
+* The About page shows all four addons of the suite, in English and German. It is in DSD's own window now: Settings > About DSD, or `/dsd about`.
+* On a first start, DSD picks German by itself if your game is in German. Your saved choice stays as it is.
+
 ## 4.1.0 (2026-12-31)
 ### Trophies: their own tab, a collection to gather
 * Trophies moved out of the Leaderboard into their own **Trophies** tab, like achievements.

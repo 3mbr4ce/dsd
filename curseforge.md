@@ -2,13 +2,14 @@
 
 # DSD - Deal Some Death
 
+**Part of [WASD AddOn Suite](https://github.com/3mbr4ce/wasd-addon-suite) by 3mbr4ce**
+
 [![YouTube](https://img.shields.io/badge/youtube-FF0000?logo=youtube)](https://www.youtube.com/@3mbr4ce) [![Ko-fi](https://img.shields.io/badge/ko--fi-FF5E5B?logo=kofi)](https://ko-fi.com/T1Y62C3ZJB) [![Linktree](https://img.shields.io/badge/linktree-43E55E?logo=linktree)](https://linktr.ee/3mbr4ce)
 
 ***
 **World PvP tracker for World of Warcraft: Forever.** DSD counts your kills, deaths and assists out in the world, calls out your multi-kills, kill streaks and milestones with an arena-style announcer and big kill popups, paints your fights on a hex map of the world, and turns it all into points, trophies and a weekly ranking with your friends. No guild needed. In English and German. Type **/dsd**.
 
 ![Home](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd4-home.png)
-
 
 ***
 ## Features
@@ -29,7 +30,7 @@
 * **Leaderboard**: points this week (new round every Monday), an **All time** ranking, the best of the week, a weekly group challenge and a bounty on the enemy who kills your group most. **Classes**: how you do against every enemy class.
 ![Leaderboard](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd4-leaderboard.png)
 
-* **Trophies**: a collection to gather, like achievements. Cups to take from your friends, goals to reach and a few just for fun, like "Trampled by a Gnome". Earned trophies keep their date, the rest show your progress. Click one to see every friend's progress. New versions bring new sets: **Set 2: Winter** is new in 4.1.0.
+* **Trophies**: a collection to gather, like achievements. Cups to take from your friends, goals to reach and a few just for fun, like "Trampled by a Gnome". Earned trophies keep their date, the rest show your progress. Click one to see every friend's progress. They come in sets, and older sets can still be earned.
 ![Trophies](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd4-trophies.png)
 
 * **Points** by the enemy's level colour: red 3, orange 2, yellow 1, green 0.5, grey 0.25. Quick kills multiply: double x1.5, triple x2, four or more x3. Killing your nemesis gives 2 extra.
@@ -37,7 +38,7 @@
   * **First Blood, every day**: the first kill of the day in your friend group. Everyone hears it.
   * **Multi-kills**: Double Kill, Triple Kill, Ultra Kill, Rampage.
   * **Kill streaks**: Killing Spree up to Godlike, then Beyond Godlike.
-  * **New in 4.0.0**: kills today, kills in a row and lifetime kills milestones, David vs Goliath, Area captured, Area liberated, Nemesis, Low-level fail and Gravity fail.
+  * **Milestones and special moments**: kills today, kills in a row and lifetime kills, David vs Goliath, Area captured, Area liberated, Nemesis, Low-level fail and Gravity fail.
   * **Voice lines**: Classic, New or Mixed.
   * Death calls that tease you, and sarcastic lines for plain kills.
 * **Every call your way**: voice on or off, popup on or off, the DSD voice or **your own sound file**, and a Test button. Or pick a preset: Default, First blood only, Off.
@@ -48,8 +49,8 @@
 * **Settings** sorted into pages, with a search. **Show all settings** adds a page for every group of calls.
 * Falling deaths never count, your streak survives a /reload, and battlegrounds can count if you want.
 ![Settings](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd4-settings.png)
-***
 
+***
 ## Playing with friends
 
 Add your friends' characters on the **Friends** tab (or `/dsd add First Last`, or target them first). DSD shares kills over hidden addon whispers, only between the characters on your list, so you don't need a guild. When you log in, it fetches everything you missed from whoever is online. Every friend picks their own colour for the map.
@@ -58,15 +59,15 @@ Add your friends' characters on the **Friends** tab (or `/dsd add First Last`, o
 * Addon whispers only work within your faction, and trial or Veteran accounts can't send them.
 
 ![Friends](https://raw.githubusercontent.com/3mbr4ce/dsd/main/docs/img/dsd4-friends.png)
-***
 
+***
 ## How it works
 
 Forever closes the combat log to addons, so DSD uses what the game still gives: killing blows, the death recap, the players it sees around you (nameplates, target, mouseover, group) and where you stand on the map. Open world only, battlegrounds if you switch them on. There are no damage numbers. DSD is all about K / D / A.
 
 **Your own sounds**: name your files 01, 02, 03 ... (.ogg or .mp3), put them into `Interface/AddOns/DSD/Media/Custom`, restart the game completely and pick them in the Sound column of any call.
-***
 
+***
 ## Commands
 
 * `/dsd` opens or closes DSD
@@ -78,32 +79,51 @@ Forever closes the combat log to addons, so DSD uses what the game still gives: 
 * `/dsd files` looks for your own sound files again
 * `/dsd demo` turns sample data on or off (made-up data, display only)
 * `/dsd test` plays the next kill of a test streak, `/dsd sounds` plays every sound
-* `/dsd about` opens DSD's page in the game's options
+* `/dsd about` opens the About page: the suite, links and credits
 * `/dsd help` lists all commands
-***
 
+***
 ## Why "DSD"?
 
 The addon had its three letters before it had a name. D, S, D sit right under your fingers on WASD, so it's quick to type and easy to remember. The full name came afterwards to fit the letters: **Deal Some Death**. That's the whole idea: go out into the world, deal some death, and let your friends hear about it.
-***
 
+***
 ## Credits
 
-The popup effect textures, the effect sounds, the War Map's honeycomb and zone art, and the way the map reads zones and spots come from [Grudgekeeper](https://www.curseforge.com/wow/addons/grudgekeeper) by vebjorn, under the MIT licence (Copyright (c) 2026 vebjorn). The full licence text ships with DSD in `LICENSE-Grudgekeeper.txt`. The kill detection also follows Grudgekeeper's findings. DSD does not need Grudgekeeper installed. Thank you, vebjorn! All classic voice lines were recorded for DSD.
-***
+The popup effect textures, the effect sounds, the War Map's honeycomb and zone art, and the way the map reads zones and spots come from [Grudgekeeper](https://www.curseforge.com/wow/addons/grudgekeeper) by vebjorn, under the MIT licence (Copyright (c) 2026 vebjorn). The full licence text ships with DSD in `LICENSE-Grudgekeeper.txt`. The kill detection also follows Grudgekeeper's findings. DSD does not need Grudgekeeper installed. Thank you, vebjorn! All classic voice lines were recorded for DSD; the newer lines are spoken by a computer voice. And part of the credit goes to my real-life friends: DSD started with us challenging each other in world PvP.
 
+***
+## WASD AddOn Suite
+
+Four small addons for World of Warcraft: Forever, each made for one job. Same look, same version, an update every second Saturday.
+
+| Addon | Type | What it does |
+|---|---|---|
+| [**AWA** - Azeroth Weighing & Assay](https://github.com/3mbr4ce/awa) | `/awa` | Counts the ore and herbs you gather and tells you what they are worth. |
+| [**DSD** - Deal Some Death](https://github.com/3mbr4ce/dsd) | `/dsd` | Tracks your world PvP kills, deaths and assists, and shares them with your friends. |
+| [**DWD** - Ding When Done](https://github.com/3mbr4ce/dwd) | `/dwd` | Shows the time and kills left until your next level. |
+| [**WSW** - Whisper Some Wishes](https://github.com/3mbr4ce/wsw) | `/wsw` | Asks players near you for buffs and portals with one click. |
+
+I build these addons for the way I play: small, simple, and each one made for one job. I still use plenty of other addons too. If you were looking for something this simple, they are for you as well.
+
+***
 ## Author
 
 Made by **3mbr4ce**. Find all my addons on [CurseForge](https://www.curseforge.com/members/3mbr4ce/projects) and everything else on [Linktree](https://linktr.ee/3mbr4ce).
 
 Found a bug or have an idea? Open an [issue on GitHub](https://github.com/3mbr4ce/dsd/issues).
+
 ***
 ## Support
 
-DSD is free. If it saves you some time or makes your world PvP a bit more fun, feel free to buy me a coffee. No obligation at all.
+DSD is free, like everything in the WASD AddOn Suite. If it makes your time in Azeroth a bit more fun, feel free to buy me a coffee. No obligation at all.
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/T1Y62C3ZJB)
 
+***
 ## License
 
-© 2026 3mbr4ce. All rights reserved. You may download DSD from its official pages (CurseForge and the GitHub releases) and use it in World of Warcraft. Please do not copy, modify or redistribute it without written permission. The Grudgekeeper parts stay under the MIT licence.
+© 2026-2027 3mbr4ce. All rights reserved. You may download DSD from its official pages (CurseForge and the GitHub releases) and use it in World of Warcraft. Please do not copy, modify or redistribute it without written permission. The Grudgekeeper parts stay under the MIT licence.
+
+***
+<sub>**Made with the help of AI.** I'm a generalist. I grew up with PCs and have been experimenting with all sorts of software since 2000, and in another community I'm a 3D artist who makes visual novels. So I know both sides: AI has hurt real artists of all kinds, and I take that seriously. I think the problem is the people who abuse it, not the tool. In the right hands, and in artists' hands too, it opens doors to so much more.</sub>

@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: DSD - Deal Some Death
-## Notes: World PvP tracker for WoW: Forever: your kills, deaths and assists, a DotA-style announcer with popups, a hex map of your zones, points, trophies and a weekly leaderboard with your friends, shared over hidden addon whispers (/dsd).
-## Notes-deDE: World-PvP-Tracker für WoW: Forever: deine Kills, Tode und Assists, ein Ansager im DotA-Stil mit Popups, eine Wabenkarte deiner Gebiete, Punkte, Trophäen und eine Wochen-Rangliste mit deinen Freunden (/dsd).
+## Notes: World PvP tracker for WoW: Forever: your kills, deaths and assists, a DotA-style announcer with popups, a hex map of your zones, points, trophies and a weekly leaderboard with your friends, shared over hidden addon whispers (/dsd). Part of WASD AddOn Suite by 3mbr4ce.
+## Notes-deDE: World-PvP-Tracker für WoW: Forever: deine Kills, Tode und Assists, ein Ansager im DotA-Stil mit Popups, eine Wabenkarte deiner Gebiete, Punkte, Trophäen und eine Wochen-Rangliste mit deinen Freunden (/dsd). Teil der WASD AddOn Suite von 3mbr4ce.
 ## Author: 3mbr4ce
-## Version: 4.1.0
+## Version: 5.0.0
 ## X-License: All Rights Reserved, except the parts from Grudgekeeper (MIT, see LICENSE-Grudgekeeper.txt): Media\FX, Media\Map, Media\Sounds\fx_*, DSD_HexData.lua and DSD_ZoneArt.lua (map data)
 ## X-Website: https://github.com/3mbr4ce/dsd
 ## SavedVariables: DSDDB
@@ -12,6 +12,7 @@
 ## Category: PvP
 
 DSD_Locale.lua
+Suite.lua
 DSD_Theme.lua
 DSD_Core.lua
 DSD_HexData.lua

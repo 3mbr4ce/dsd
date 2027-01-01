@@ -26,6 +26,7 @@ local PAGES = {
   { key = "popups", name = "Popups", title = "Popups", desc = "The big text in the middle of your screen." },
   { key = "mapp", name = "Map and points", title = "Map and points", desc = "What the map shows first, and extra goals." },
   { key = "data", name = "Data and help", title = "Data and help", desc = "Your saved fights, version and links." },
+  { key = "about", name = "About DSD", title = "About DSD", desc = "Who makes DSD, and the other addons of the suite." },
 }
 Settings.PAGES = PAGES
 local BY = {}
@@ -462,7 +463,7 @@ function build.data(c)
   del.onClick = function() Settings.confirmDelete() end
   row(c, "Delete everything", "Removes all fights and friends. Asks you first.", del)
   local about = T.button(c, "", nil, 24, "btn")
-  about.onClick = function() DSD.Options.open() end
+  about.onClick = function() Settings.open("about") end
   row(c, "About DSD", function() return L("Version %s, credits and links.", DSD.VERSION) end, about)
   local sync = T.button(c, "", nil, 24, "btn")
   sync.onClick = function() DSD.Sync.forceAll() DSD.UI.say(L("Asking your friends for their kills and stats.")) end
@@ -470,6 +471,121 @@ function build.data(c)
   c:OnRefresh(function()
     add:SetLabel(L("Add fight")) del:SetLabel(L("Delete")) about:SetLabel(L("Open")) sync:SetLabel(L("Ask now"))
     demo:Set(DSD.Demo.on and true or false)
+  end)
+end
+
+----------------------------------------------------------------------------------------------------
+-- About DSD: the same page in all four addons of the WASD AddOn Suite (texts, list and links: Suite.lua)
+----------------------------------------------------------------------------------------------------
+
+local MEDIA = T.MEDIA
+
+-- read-only text field: the link can be selected and copied with Ctrl+C
+local function linkBox(parent, url)
+  local e = T.input(parent, 340, "")
+  e:SetText(url)
+  e:SetCursorPosition(0)
+  e:HookScript("OnTextChanged", function(self, user) if user then self:SetText(url) self:HighlightText() end end)
+  e:HookScript("OnEditFocusGained", function(self) self:HighlightText() end)
+  return e
+end
+
+function build.about(c)
+  local Suite = DSD.Suite
+  local PAD = 12
+  local logo = c:CreateTexture(nil, "ARTWORK")
+  logo:SetTexture(MEDIA .. "Logo")
+  logo:SetSize(56, 56)
+  logo:SetPoint("TOPLEFT", PAD, -6)
+  c.name = T.text(c, 17, "gold")
+  c.name:SetPoint("TOPLEFT", logo, "TOPRIGHT", 12, -2)
+  c.version = T.text(c, 12, "dim")
+  c.version:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3)
+  local wasd = c:CreateTexture(nil, "ARTWORK")
+  wasd:SetTexture(MEDIA .. "Suite\\WASD")
+  wasd:SetSize(16, 16)
+  wasd:SetPoint("TOPLEFT", c.version, "BOTTOMLEFT", 0, -3)
+  c.suite = T.text(c, 12.5, "gold")
+  c.suite:SetPoint("LEFT", wasd, "RIGHT", 6, 0)
+  c.paras = {}
+  for i = 1, 3 do c.paras[i] = T.wrap(T.text(c, 12.5, "ink")) end
+  c.listTitle = T.text(c, 15, "gold")
+  c.addons = {}
+  for i, a in ipairs(Suite.ADDONS) do
+    local r = CreateFrame("Frame", nil, c)
+    r:SetHeight(40)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetTexture(MEDIA .. "Suite\\" .. a.key)
+    r.icon:SetSize(30, 30)
+    r.icon:SetPoint("LEFT", 0, 0)
+    r.name = T.text(r, 13, "ink")
+    r.name:SetPoint("TOPLEFT", 40, -5)
+    r.name:SetText(a.key .. " - " .. a.name)
+    r.cmd = T.text(r, 13, "gold")
+    r.cmd:SetPoint("LEFT", r.name, "RIGHT", 8, 0)
+    r.cmd:SetText(a.cmd)
+    r.desc = T.text(r, 11.5, "dim")
+    r.desc:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
+    c.addons[i] = r
+  end
+  c.links = {}
+  for i, l in ipairs(Suite.LINKS) do
+    local r = CreateFrame("Frame", nil, c)
+    r:SetHeight(28)
+    r.label = T.text(r, 12.5, "ink")
+    r.label:SetPoint("LEFT", 0, 0)
+    r.box = linkBox(r, l.url)
+    r.box:SetPoint("LEFT", 230, 0)
+    c.links[i] = r
+  end
+  c.copy = T.text(c, 11.5, "dim")
+  c.credits = T.wrap(T.text(c, 11.5, "dim"))
+  c.ai = T.wrap(T.text(c, 11.5, "dim"))
+
+  c:OnRefresh(function()
+    local lang = DSD.lang()
+    local w = (c:GetWidth() or 0) - 2 * PAD
+    if w < 300 then w = 640 end
+    c.name:SetText("DSD - " .. DSD.TAGLINE)
+    c.version:SetText(L("Version %s", DSD.VERSION) .. "  ·  /dsd")
+    c.suite:SetText(Suite.text("partOf", lang))
+    local y = 78
+    local function put(fs, gap)
+      fs:ClearAllPoints()
+      fs:SetPoint("TOPLEFT", PAD, -y)
+      fs:SetWidth(w)
+      y = y + math.ceil(fs:GetStringHeight() or 14) + gap
+    end
+    local function place(r)
+      r:ClearAllPoints()
+      r:SetPoint("TOPLEFT", PAD, -y)
+      r:SetWidth(w)
+      y = y + r:GetHeight()
+    end
+    for i, t in ipairs({ Suite.text("hello", lang), Suite.story("DSD", lang), Suite.text("why", lang) }) do
+      c.paras[i]:SetText(t)
+      put(c.paras[i], 8)
+    end
+    y = y + 8
+    c.listTitle:SetText(Suite.text("listTitle", lang))
+    put(c.listTitle, 4)
+    for i, a in ipairs(Suite.ADDONS) do
+      c.addons[i].desc:SetText(Suite.label(a, lang))
+      place(c.addons[i])
+    end
+    y = y + 12
+    for i, l in ipairs(Suite.LINKS) do
+      c.links[i].label:SetText(Suite.label(l, lang))
+      place(c.links[i])
+    end
+    y = y + 4
+    c.copy:SetText(L("Click a link and press Ctrl+C to copy it."))
+    put(c.copy, 14)
+    c.credits:SetText(L("Credits: the popup effects, effect sounds, the hex map and its zone art come from Grudgekeeper by vebjorn (MIT licence, see LICENSE-Grudgekeeper.txt). Thank you!"))
+    put(c.credits, 8)
+    c.ai:SetText(Suite.text("ai", lang))
+    put(c.ai, 8)
+    c:SetHeight(y)
   end)
 end
 
@@ -535,7 +651,7 @@ function Settings.build(page, UI)
   ui.items = {}
   for _, p in ipairs(PAGES) do
     local b = CreateFrame("Button", nil, tree)
-    b:SetHeight(p.kid and 24 or 28)
+    b:SetHeight(p.kid and 22 or 28)
     b.bg = b:CreateTexture(nil, "BACKGROUND") b.bg:SetAllPoints()
     b.bar = b:CreateTexture(nil, "ARTWORK") b.bar:SetWidth(3) b.bar:SetPoint("TOPLEFT") b.bar:SetPoint("BOTTOMLEFT")
     b.hl = T.hover(b) b.hl:SetAllPoints()
@@ -551,13 +667,21 @@ function Settings.build(page, UI)
     if not on and BY[page.current].kid then page.current = "calls" end
     Settings.refresh()
   end)
-  ui.all:SetPoint("BOTTOMLEFT", 14, 14)
+  ui.all:SetPoint("BOTTOMLEFT", 14, 50)
   ui.allLabel = T.text(tree, 12.5, "ink")
   ui.allLabel:SetPoint("LEFT", ui.all, "RIGHT", 10, 0)
   ui.allLine = tree:CreateTexture(nil, "BORDER")
   ui.allLine:SetHeight(1)
-  ui.allLine:SetPoint("BOTTOMLEFT", 0, 46) ui.allLine:SetPoint("BOTTOMRIGHT", 0, 46)
+  ui.allLine:SetPoint("BOTTOMLEFT", 0, 80) ui.allLine:SetPoint("BOTTOMRIGHT", 0, 80)
   T.paint(function() T.solid(ui.allLine, "line") end)
+  -- the suite line: a click opens the About page
+  ui.suite = CreateFrame("Button", nil, tree)
+  ui.suite:SetHeight(40)
+  ui.suite:SetPoint("BOTTOMLEFT") ui.suite:SetPoint("BOTTOMRIGHT", -1, 0)
+  ui.suite.hl = T.hover(ui.suite) ui.suite.hl:SetAllPoints()
+  ui.suite.label = T.wrap(T.text(ui.suite, 11.5, "dim"), TREE_W - 36)
+  ui.suite.label:SetPoint("LEFT", 14, 0)
+  ui.suite:SetScript("OnClick", function() Settings.open("about") end)
   T.tip(ui.all, function() return L("Show all settings"), L("Adds a page for every single call and for your own sound files.") end)
 
   -- the page
@@ -694,7 +818,7 @@ function Settings.refresh()
       b:ClearAllPoints()
       b:SetPoint("TOPLEFT", ui.tree, "TOPLEFT", 0, y)
       b:SetPoint("RIGHT", ui.tree, "RIGHT", -1, 0)
-      y = y - (p.kid and 24 or 28)
+      y = y - (p.kid and 22 or 28)
       local on = not q and page.current == b.key
       b.label:SetText(L(p.name))
       T.setColor(b.label, on and "gold" or (p.kid and "dim" or "ink"))
@@ -703,10 +827,11 @@ function Settings.refresh()
   end
   ui.all:Set(all)
   ui.allLabel:SetText(L("Show all settings"))
+  ui.suite.label:SetText((DSD.Suite.text("partOf", DSD.lang()):gsub(" (%S+ 3mbr4ce)$", "\n%1")))
   -- the page
   for key, c in pairs(ui.contents) do c:SetShown(not q and key == page.current) end
   ui.results:SetShown(q ~= nil)
-  ui.foot:SetShown(not q)
+  ui.foot:SetShown(not q and page.current ~= "about")
   ui.reset:SetShown(not q and (RESET[page.current] ~= nil or (BY[page.current].kid and page.current ~= "own")))
   local h
   if q then

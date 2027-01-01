@@ -501,9 +501,6 @@ do local add = {
 
 -- texts added with 4.1.0
 do local add = {
-  -- the About page (no donation request in the game since 4.1.0)
-  ["Hey, I'm 3mbr4ce. Right now I spend most of my time in WoW Forever. I'm a pretty casual player, but I know the game, my class and addons really well.\n\nDSD started with a simple wish: out in the world, my friends and I wanted to know who is really dealing some death. It keeps your kills, deaths and assists, shares them with your friends without a guild, and calls out your streaks like an arena announcer.\n\nI build my addons for the way I play and figured some of you might enjoy them too (all of them are on my CurseForge page). Have fun out there, and see you in the world."] =
-    "Hey, ich bin 3mbr4ce. Gerade verbringe ich die meiste Zeit in WoW Forever. Ich spiele eher gemütlich, kenne das Spiel, meine Klasse und Addons aber richtig gut.\n\nDSD begann mit einem einfachen Wunsch: Draußen in der Welt wollten meine Freunde und ich wissen, wer wirklich austeilt. Es merkt sich deine Kills, Tode und Assists, teilt sie ohne Gilde mit deinen Freunden und ruft deine Serien aus wie ein Arena-Ansager.\n\nIch baue meine Addons so, wie ich spiele, und dachte, einigen von euch gefallen sie vielleicht auch (alle findest du auf meiner CurseForge-Seite). Viel Spaß da draußen, wir sehen uns in der Welt.",
   -- the Trophies tab
   ["Trophies"] = "Trophäen", ["All"] = "Alle", ["Everyone"] = "Alle", ["K/D"] = "K/D",
   ["A collection to gather. New ones come with new versions. Click a trophy to see everyone."] = "Eine Sammlung zum Vervollständigen. Mit neuen Versionen kommen neue dazu. Klick auf eine Trophäe, um alle zu sehen.",
@@ -557,4 +554,10 @@ do local add = {
   ["Click to open it in Fights."] = "Klick, um ihn unter Kämpfe zu öffnen.", ["Click to pick one."] = "Klick, um einen zu wählen.",
   ["and %d more"] = "und %d weitere",
   ["/dsd home  /dsd map  /dsd fights  /dsd board  /dsd trophies  /dsd friends  /dsd settings"] = "/dsd home  /dsd map  /dsd fights  /dsd board  /dsd trophies  /dsd friends  /dsd settings",
+} for k, v in pairs(add) do if DE[k] == nil then DE[k] = v end end end
+
+-- texts added with 5.0.0 (the suite's own texts are in Suite.lua)
+do local add = {
+  ["Who makes DSD, and the other addons of the suite."] = "Wer DSD macht, und die anderen Addons der Suite.",
+  ["Open the About page"] = "Info-Seite öffnen",
 } for k, v in pairs(add) do if DE[k] == nil then DE[k] = v end end end

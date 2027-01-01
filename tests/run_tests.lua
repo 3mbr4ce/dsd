@@ -832,12 +832,31 @@ do
   local sum = 0
   for _, c in ipairs(ft.cols) do sum = sum + (c.width or 0) end
   check("friends table fits with the profile open", sum <= a.UI.pageWidth() - 28, sum .. " > " .. (a.UI.pageWidth() - 28))
-  check("about page asks for no donation", not a.Options.ABOUT_TEXT:find("coffee", 1, true))
-  local kofi = false
-  for _, l in ipairs(a.Options.LINKS) do if l[2]:find("ko-fi", 1, true) then kofi = true end end
-  check("no Ko-fi link in the game", not kofi)
+  -- the About page and the suite line (5.0.0)
+  local Suite = a.Suite
+  a.Settings.open("about")
+  local ab = a.Settings.ui.contents.about
+  check("about page opens", a.UI.activeTab == "settings" and ab and ab:IsShown())
+  check("about: version and suite line", ab.version:GetText():find("5.0.0", 1, true) and ab.suite:GetText() == "Part of WASD AddOn Suite by 3mbr4ce")
+  local keys = {}
+  for i, r in ipairs(ab.addons) do keys[i] = r.name:GetText():sub(1, 3) end
+  check("about: all four addons", table.concat(keys, " ") == "AWA DSD DWD WSW", table.concat(keys, " "))
+  check("about: AI note at the bottom", ab.ai:GetText() == Suite.text("ai", "en"))
+  ab.links[1].box:SetText("changed")
+  local function clean(s) s = tostring(s):lower() return not (s:find("ko%-?fi") or s:find("coffee") or s:find("kaffee") or s:find("donat") or s:find("spende")) end
+  local ok = true
+  for _, l in ipairs(Suite.LINKS) do ok = ok and clean(l.url) end
+  for _, lang in ipairs({ "en", "de" }) do
+    for _, text in pairs(Suite.TEXT[lang]) do ok = ok and clean(text) end
+    ok = ok and clean(Suite.story("DSD", lang))
+  end
+  check("no donation in the game", ok)
   A.DSDDB.settings.lang = "de"
-  check("German about text", a.L(a.Options.ABOUT_TEXT):find("CurseForge-Seite", 1, true) ~= nil)
+  a.UI.refresh()
+  check("German about page", ab.suite:GetText() == "Teil der WASD AddOn Suite von 3mbr4ce" and ab.paras[2]:GetText() == Suite.story("DSD", "de"))
+  a.Settings.open("general")
+  a.Settings.ui.suite:Click()
+  check("suite line opens the about page", a.Settings.ui.page.current == "about" and a.Settings.ui.suite.label:GetText():find("^Teil der") ~= nil)
   a.UI.selectTab("trophies")
   check("German trophies tab", a.UI.pages.trophies.title:GetText() == "Trophäen" and a.UI.ui.tabs.trophies.label:GetText() == "Trophäen")
   A.DSDDB.settings.lang = "en"
@@ -850,7 +869,22 @@ A.optionsPanel:Show()
 A.optionsPanel:GetScript("OnShow")(A.optionsPanel)
 check("options page built", A.optionsPanel.built == true)
 A.SlashCmdList.DSD("about")
-check("/dsd about opens it", A.openedCategory == 42)
+check("/dsd about opens the About page in DSD", A.DSDMainFrame:IsShown() and a.Settings.ui.page.current == "about")
+a.Settings.open("general")
+A.optionsPanel.open:Click()
+check("the options button opens the About page", a.Settings.ui.page.current == "about")
+check("options page has the suite line", A.optionsPanel.suite:GetText() == "Part of WASD AddOn Suite by 3mbr4ce")
+-- a first start follows the game's language, a saved choice stays
+do
+  local G = M.newClient({ first = "Erika", surname = "Muster" })
+  G.GetLocale = function() return "deDE" end
+  local g = M.load(G, DIR)
+  G.fire("ADDON_LOADED", "DSD")
+  check("first start in German", g.lang() == "de")
+  G.DSDDB = { v = 4, settings = { lang = "en" } }
+  G.fire("ADDON_LOADED", "DSD")
+  check("a saved language stays", g.lang() == "en")
+end
 
 -- slash
 A.SlashCmdList.DSD("add Some Body")
